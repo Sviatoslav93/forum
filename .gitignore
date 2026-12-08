@@ -34,3 +34,7 @@ Thumbs.db
 
 # paywright-mcp
 .playwright-mcp
+
+
+# Claude Code plans
+plans/
