@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/docs/" />
+  <Folder Name="/solution-items/">
+    <File Path=".config/dotnet-tools.json" />
+    <File Path=".csharpierrc.json" />
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path=".worktreeinclude" />
+    <File Path="CLAUDE.md" />
+    <File Path="CONTRIBUTING.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="README.md" />
+    <File Path="NuGet.config" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/common/" />
+  <Folder Name="/tests/" />
+</Solution>

@@ -1,0 +1,7 @@
+# Gitignored files to copy into new worktrees (git worktree only checks out
+# tracked files, so anything untracked/ignored below is otherwise missing
+# from a fresh worktree). Mirrors the "Environment files" section of
+# .gitignore — add entries here if local secrets/config files are ever
+# introduced.
+.env
+.env.*
