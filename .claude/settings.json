@@ -13,6 +13,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/rename-plans.sh\" >/dev/null 2>&1 || true",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }
