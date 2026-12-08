@@ -1,5 +1,8 @@
 <Solution>
-  <Folder Name="/docs/" />
+  <Folder Name="/docs/">
+    <File Path="docs/architecture.excalidraw" />
+    <File Path="docs/glossary.md" />
+  </Folder>
   <Folder Name="/solution-items/">
     <File Path=".config/dotnet-tools.json" />
     <File Path=".csharpierrc.json" />
