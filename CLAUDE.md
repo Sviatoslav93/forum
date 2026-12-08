@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A .NET microservices forum where logged-in users post messages. Customer support needs a reporting feature to help identify inappropriate content.
 
+The full task statement is in [plans/main-task.pdf](plans/main-task.pdf). Read it before designing or implementing features.
+
 The repository is at the scaffolding stage: `src/`, `src/common/` and `tests/` exist as solution folders in `Forum.slnx`, but they contain no projects yet.
 
 ## Rules
