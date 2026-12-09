@@ -59,6 +59,8 @@ Pull requests are squash-merged, so the **PR title** becomes the commit on `main
 
 ## Before opening a pull request
 
+Run `dotnet husky install` once after cloning: the pre-commit hook then checks the formatting of staged files. Before opening a pull request, also run:
+
 ```bash
 dotnet csharpier format .
 dotnet build Forum.slnx

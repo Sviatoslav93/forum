@@ -19,7 +19,8 @@ Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has 
 ## Commands
 
 ```bash
-dotnet tool restore                      # CSharpier + dotnet-ef from .config/dotnet-tools.json
+dotnet tool restore                      # CSharpier, dotnet-ef, Husky.Net from .config/dotnet-tools.json
+dotnet husky install                     # once per clone: pre-commit hook runs csharpier check on staged .cs files
 dotnet build Forum.slnx
 dotnet test Forum.slnx
 dotnet test Forum.slnx --filter "FullyQualifiedName~SomeTestName"   # single test
