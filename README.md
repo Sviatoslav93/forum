@@ -38,7 +38,7 @@ src/
     forum-client/             Angular + PrimeNG single-page app
 tests/                        unit tests, and integration tests on Testcontainers PostgreSQL and RabbitMQ;
                               tests/common/Forum.Testing holds the fixtures they share
-docs/                         architecture diagram and glossary
+docs/                         architecture diagram, glossary, and how the AI agent was used (ai-workflow.md)
 ```
 
 ### Integration events
