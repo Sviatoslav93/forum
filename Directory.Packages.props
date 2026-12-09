@@ -26,6 +26,9 @@
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.0" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.0" />
 
+    <!-- Forum.Discussions.Api (validates the identity server's access tokens) -->
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+
     <!-- Forum.Bff -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="11.0.1" />

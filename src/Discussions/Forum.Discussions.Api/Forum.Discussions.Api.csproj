@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Application\Forum.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Domain\Forum.BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\..\common\Forum.Contracts\Forum.Contracts.csproj" />
+    <ProjectReference Include="..\..\common\Forum.ServiceDefaults\Forum.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>
