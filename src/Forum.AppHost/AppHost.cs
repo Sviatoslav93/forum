@@ -1,0 +1,42 @@
+var builder = DistributedApplication.CreateBuilder(args);
+
+// One PostgreSQL server for local dev; each service owns its own database on it and never reads
+// another's. Only Identity has one so far.
+var postgres = builder.AddPostgres("postgres").WithDataVolume();
+var identityDb = postgres.AddDatabase("identity-db", databaseName: "identity");
+
+// The BFF's client secret at the identity provider: generated once, kept in user secrets.
+var bffClientSecret = builder.AddParameter(
+    "bff-client-secret",
+    new GenerateParameterDefault { MinLength = 32, Special = false },
+    secret: true,
+    persist: true
+);
+
+// Identity provider: Forum.Identity.Api (OpenIddict + ASP.NET Core Identity) owns accounts, the
+// login/register pages and token signing. Its port is pinned (5300, in its launchSettings.json)
+// because the token issuer (http://localhost:5300/) must look the same to the browser and the BFF.
+var identity = builder
+    .AddDotnetProject("identity", "../Identity/Forum.Identity.Api/Forum.Identity.Api.csproj")
+    .WithReference(identityDb)
+    .WaitFor(identityDb)
+    .WithEnvironment("Identity__Clients__Bff__ClientSecret", bffClientSecret);
+
+// Backend-for-frontend: owns the session cookie, signs users in through Identity and will proxy
+// /api/** to the forum services. Port 5200 (launchSettings.json).
+var bff = builder
+    .AddDotnetProject("bff", "../Frontend/Forum.Bff/Forum.Bff.csproj")
+    .WithExternalHttpEndpoints()
+    .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
+    .WithEnvironment("Auth__ClientSecret", bffClientSecret)
+    .WaitFor(identity);
+
+// The Angular dev server on http://localhost:4200. Its proxy (proxy.conf.json) sends /bff, /api
+// and the OpenID Connect callbacks to the BFF, so the browser only ever sees one origin.
+builder
+    .AddJavaScriptApp("client", "../Frontend/forum-client", "start")
+    .WithHttpEndpoint(port: 4200, isProxied: false)
+    .WithExternalHttpEndpoints()
+    .WaitFor(bff);
+
+await builder.Build().RunAsync();

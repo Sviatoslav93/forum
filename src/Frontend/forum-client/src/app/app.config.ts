@@ -1,0 +1,25 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import Aura from '@primeuix/themes/aura';
+import { providePrimeNG } from 'primeng/config';
+
+import { routes } from './app.routes';
+import { AuthService } from './core/auth.service';
+import { csrfInterceptor } from './core/csrf.interceptor';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes, withComponentInputBinding()),
+    provideHttpClient(withInterceptors([csrfInterceptor])),
+    providePrimeNG({ theme: { preset: Aura } }),
+    // Know who is signed in before the first page renders.
+    provideAppInitializer(() => inject(AuthService).load()),
+  ],
+};

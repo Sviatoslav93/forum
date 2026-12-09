@@ -29,17 +29,17 @@ These are the only terms all contexts agree on. They belong to the shared kernel
 
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
-| **Account** | `Account` (aggregate) | A registered identity of a person, with a username and a status. | "user entity", "profile" |
-| **Username** | `Username` (value object) | Unique handle, 3–32 characters. | "login", "nickname" |
+| **Account** | `Account` (aggregate); `IdentityUser` (ASP.NET Core Identity) in the prototype | A registered identity of a person, with a username and a status. | "user entity", "profile" |
+| **Username** | `Username` (value object); `IdentityUser.UserName` in the prototype | Unique handle. In the prototype it is the account's email address. | "login", "nickname" |
 | **Account status** | `AccountStatus` | `Active` or `Blocked`. The target design adds `Suspended`. | "state" |
 | **Active** | `AccountStatus.Active` | The account may log in and act. | "enabled" |
-| **Block** (verb) | `Account.Block(...)` | Changes the status to `Blocked`. Idempotent: blocking a blocked account changes nothing and raises no event. | "ban", "lock", "disable" |
+| **Block** (verb) | `Account.Block(...)` | Changes the status to `Blocked`. Idempotent: blocking a blocked account changes nothing and raises no event. In the prototype it sets an Identity lockout that never ends (`LockoutEnd = DateTimeOffset.MaxValue`); `connect/authorize` and `connect/token` refuse blocked accounts (`AccountBlock`). The short lockout after failed passwords is not a block: it only guards the login page. | "ban", "lock", "disable" |
 | **Blocked** ⚠️ | `AccountStatus.Blocked` | Here it is an **account status**. The account can no longer get a token. Blocking is permanent in the prototype. | "banned" |
 | **Block reason** | `BlockReason` | Why the account was blocked: `ReportThreshold` (automatic), or `ModeratorDecision` in the target design. | |
 | **Suspended** | `AccountStatus.Suspended` | Target design only. A block with an end date. | "temp ban" |
 | **Token** | `Token` / JWT | Proof of identity for API calls. It carries `sub = UserId`. The browser never holds it: the BFF keeps it in the session (see §6). | "session" (the session is the BFF cookie that holds the token) |
-| **Login** | `Login` (command) | Exchanges a username for a token. Dev-only in the prototype, with no password. Refused for blocked accounts. | "sign in", "authenticate" |
-| **Register** | `RegisterUser` (command) | Creates an account. | "sign up" |
+| **Login** | `Login` (command); `Account/Login` page | Proves who the person is with email and password on the identity server, which then issues a token to the BFF through the OpenID Connect code flow with PKCE. Refused for blocked accounts. | "sign in", "authenticate" |
+| **Register** | `RegisterUser` (command); `Account/Register` page, reached with `prompt=create` | Creates an account and signs the person in. | "sign up" |
 
 ---
 
@@ -140,8 +140,8 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **Read model** | A local, query-only copy of data, fed by events, such as `BlockedUsers` or `PostSnapshots`. | Aggregate |
 | **Client** | The Angular single-page app in the browser. It talks only to the BFF, never to the services directly. | The user (a person) |
 | **BFF** (backend for frontend) | `Forum.Bff`: an ASP.NET Core host with YARP. It serves the Angular build, owns login and logout, keeps the JWT in the session, and proxies `/api/**` to the services with `Authorization: Bearer`. In the prototype it is also the API gateway. | API gateway (shared by all clients; in the target design it sits behind one BFF per client) |
-| **Session** | An encrypted HttpOnly cookie (`SameSite=Strict`) issued by the BFF. It holds the user's JWT on the server side of the browser boundary. | Token (the JWT inside it) |
-| **CSRF header** | `X-CSRF: 1`, which the BFF requires on every `/api/**` call so that other sites cannot use the session cookie. | |
+| **Session** | `forum.session`: an encrypted HttpOnly cookie (`SameSite=Strict`) issued by the BFF. It holds the user's JWT on the server side of the browser boundary, and expires with it. The identity server keeps its own sign-in cookie, `forum.identity`. | Token (the JWT inside it) |
+| **CSRF header** | `X-CSRF: 1`, which the BFF requires on every `/api/**` and `/bff/**` call (except the `/bff/login` and `/bff/register` navigations) so that other sites cannot use the session cookie. | |
 | **Result error kinds** | `Validation` → 400, `NotFound` → 404, `Forbidden` → 403, `Conflict` → 409. | Exceptions (not used for expected failures) |
 
 ---

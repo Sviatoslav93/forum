@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Forum</title>
+    <style>
+        :root { color-scheme: light dark; --accent: #10b981; --muted: #6b7280; --error: #dc2626; --border: #d1d5db; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: Canvas; color: CanvasText; }
+        main { width: 100%; max-width: 380px; padding: 2rem 1rem; }
+        h1 { font-size: 1.5rem; margin: 0 0 1.5rem; }
+        form { display: grid; gap: 1rem; }
+        label { display: grid; gap: .35rem; font-size: .9rem; }
+        input { font: inherit; padding: .6rem .75rem; border: 1px solid var(--border); border-radius: 6px; background: Field; color: FieldText; }
+        button { font: inherit; padding: .65rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+        a { color: var(--accent); }
+        p { color: var(--muted); font-size: .9rem; }
+        .error, .field-error { color: var(--error); font-size: .85rem; }
+        .error ul { margin: 0; padding-left: 1.1rem; }
+    </style>
+</head>
+<body>
+    <main>
+        @RenderBody()
+    </main>
+</body>
+</html>
