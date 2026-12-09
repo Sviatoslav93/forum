@@ -8,6 +8,8 @@
     <File Path=".csharpierrc.json" />
     <File Path=".editorconfig" />
     <File Path=".gitignore" />
+    <File Path=".husky/pre-commit" />
+    <File Path=".husky/task-runner.json" />
     <File Path=".worktreeinclude" />
     <File Path="CLAUDE.md" />
     <File Path="CONTRIBUTING.md" />
