@@ -57,14 +57,11 @@ Building `Forum.Discussions.Api` or `Forum.Moderation.Api` regenerates its `open
 ## Build constraints
 
 These are set in `Directory.Build.props` and apply to every project:
-- `net11.0` target, nullable and implicit usings enabled.
 - `TreatWarningsAsErrors` is on, along with `AnalysisMode=Recommended` and `EnforceCodeStyleInBuild`. Analyzer and `.editorconfig` style violations fail the build.
 
 ## Packages and SDK
 
 - Central package management (`Directory.Packages.props`): put versions there, not in `.csproj` files. A `<PackageReference>` in a project has no `Version`.
-- `NuGet.config` clears all sources and maps every package to nuget.org.
-- The SDK is pinned to 11.0.100 in `global.json`, with `rollForward: latestFeature`.
 - The dotnet-ef tool version should match the EF Core package major version.
 
 ## Git workflow
