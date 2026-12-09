@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "8f3c1d2e-5b6a-4c7d-9e8f-0a1b2c3d4e5f",
     "name": "Forum",
-    "description": "Tests for the Forum services, run against the Aspire AppHost (`dotnet run --project src/Forum.AppHost`).\n\n1. Import `forum.local.postman_environment.json` and select the **Forum (local Aspire)** environment. Set its `bffClientSecret`: the AppHost's generated `bff-client-secret` parameter. Copy it from the Aspire dashboard: bff → Environment → `Auth__ClientSecret`. (newman: `-e postman/forum.local.postman_environment.json --env-var bffClientSecret=...`)\n2. Run the whole collection in order (Collection Runner or newman). '1. Auth' signs in as `userEmail` (a seeded demo user, password `forum-demo`) and stores the access token the later folders use.\n\nPorts: Identity 5300, Discussions 5400, BFF 5200.",
+    "description": "Tests for the Forum services, run against the Aspire AppHost (`dotnet run --project src/Forum.AppHost`).\n\n1. Import `forum.local.postman_environment.json` and select the **Forum (local Aspire)** environment. Set its `bffClientSecret`: the AppHost's generated `bff-client-secret` parameter. Copy it from the Aspire dashboard: bff → Environment → `Auth__ClientSecret`. (newman: `-e postman/forum.local.postman_environment.json --env-var bffClientSecret=...`)\n2. Run the whole collection in order (Collection Runner or newman). '1. Auth' signs in as `userEmail` (a seeded demo user, password `forum-demo`) and stores the access token the later folders use.\n\nPorts: Identity 5300, Discussions 5400, Moderation 5500, BFF 5200.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -76,6 +76,44 @@
             "method": "GET",
             "header": [],
             "url": "{{discussionsUrl}}/alive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Moderation /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{moderationUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Moderation /alive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{moderationUrl}}/alive"
           },
           "event": [
             {
@@ -2606,6 +2644,520 @@
           ]
         }
       ]
+    },
+    {
+      "name": "5. Moderation API",
+      "description": "Calls the Moderation API (:5500) directly with the bearer token from '1. Auth'. Run that folder and '3. Discussions API' first.\n\nA user can report another user only once, ever. So the happy path reports the author of the newest post in the feed that isn't `userEmail`'s: the first report is 201 on a fresh volume and 409 on later runs, and the second is always 409. With no such post (a fresh volume where only `userEmail` has posted) the happy path is skipped. Moderation learns about posts from the `PostCreated` event, so it can lag a second behind Discussions.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Reports: happy path",
+          "item": [
+            {
+              "name": "Find a post by another author",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=100"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const me = pm.collectionVariables.get('userId');",
+                      "const other = pm.response.json().items.find((p) => p.authorId !== me);",
+                      "pm.collectionVariables.set('otherPostId', other ? other.id : '');",
+                      "pm.collectionVariables.set('otherAuthorId', other ? other.authorId : '');",
+                      "if (!other) console.warn('No post by another author: the report happy path is skipped.');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "File a report about the author",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"{{otherPostId}}\",\n  \"category\": \"Spam\",\n  \"text\": \"Postman report {{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('otherPostId')) pm.execution.skipRequest();"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"201, or 409 when an earlier run already reported this author\", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));",
+                      "if (pm.response.code === 201) {",
+                      "  pm.test(\"returns a Guid v7 id\", () => pm.expect(pm.response.json().id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/));",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Report the same author again → 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"{{otherPostId}}\",\n  \"category\": \"Harassment\",\n  \"text\": \"A second report does not count.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('otherPostId')) pm.execution.skipRequest();"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"problem detail\", () => pm.expect(pm.response.json().detail).to.include(\"already reported\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reported user: counts and threshold",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/users/{{otherAuthorId}}"
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('otherPostId')) pm.execution.skipRequest();"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"is the reported author\", () => pm.expect(body.userId).to.eql(pm.collectionVariables.get('otherAuthorId')));",
+                      "pm.test(\"threshold is 5\", () => pm.expect(body.blockThreshold).to.eql(5));",
+                      "pm.test(\"counts at least this run's reporter\", () => pm.expect(body.validReporterCount).to.be.at.least(1));",
+                      "pm.test(\"one report per reporter\", () => pm.expect(body.reports.length).to.eql(body.validReporterCount));",
+                      "pm.test(\"reporters are not exposed\", () => body.reports.forEach((r) => pm.expect(r).to.not.have.property('reporterId')));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Reports: validation",
+          "item": [
+            {
+              "name": "Report your own post → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"{{postAId}}\",\n  \"category\": \"Spam\",\n  \"text\": \"Reporting myself.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "setTimeout(() => {}, 1500); // let Moderation see post A"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem detail\", () => pm.expect(pm.response.json().detail).to.include(\"themselves\"));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown category → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"Rude\",\n  \"text\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Category as a number → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"1\",\n  \"text\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Empty text → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"Spam\",\n  \"text\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Text of 501 chars → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"Spam\",\n  \"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Missing postId → 400",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category\": \"Spam\",\n  \"text\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown post → 404",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"Spam\",\n  \"text\": \"No such post.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reported user nobody reported → 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/users/00000000-0000-7000-8000-000000000001"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reported user: id not a Guid → 404",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/users/not-a-guid"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Reports: authentication",
+          "item": [
+            {
+              "name": "File without a token → 401",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{moderationUrl}}/api/reports",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"postId\": \"00000000-0000-7000-8000-000000000001\",\n  \"category\": \"Spam\",\n  \"text\": \"x\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reported user without a token → 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/users/00000000-0000-7000-8000-000000000001",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "variable": [
@@ -2619,6 +3171,14 @@
     },
     {
       "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "otherPostId",
+      "value": ""
+    },
+    {
+      "key": "otherAuthorId",
       "value": ""
     }
   ]

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Drives the Forum system: starts the Aspire AppHost in the background, signs in as a seeded demo user
-// over HTTP (authorization code + PKCE, as the BFF does) and calls the Discussions API with the token.
+// over HTTP (authorization code + PKCE, as the BFF does) and calls the Discussions and Moderation APIs
+// with the token.
 //
 //   node .claude/skills/run-forum/driver.mjs <command> [args]
 //
@@ -9,7 +10,10 @@
 //   token [email]            sign in, print the access token's claims (token cached for later calls)
 //   list [limit] [before]    GET /api/posts
 //   create <text> [email]    POST /api/posts as the user (default alice@forum.test)
-//   call <METHOD> <path> [json] [email]   any Discussions request with the user's token
+//   report <postId> [email] [category] [text]   POST /api/reports: report the post's author
+//   reported <email|userId>  GET /api/reports/users/{id}: the reports about a user and the threshold
+//   call <METHOD> <path> [json] [email]   any API request with the user's token (/api/reports/** goes
+//                            to Moderation, everything else to Discussions)
 //   logs [lines]             tail of the AppHost log
 //   down                     stop the AppHost and everything it started
 //
@@ -30,6 +34,7 @@ const logPath = join(stateDir, 'apphost.log');
 const urls = {
   identity: 'http://localhost:5300',
   discussions: 'http://localhost:5400',
+  moderation: 'http://localhost:5500',
   bff: 'http://localhost:5200',
   client: 'http://localhost:4200',
 };
@@ -39,7 +44,7 @@ const demoPassword = 'forum-demo';
 const defaultUser = 'alice@forum.test';
 
 const [command = 'help', ...args] = process.argv.slice(2);
-const commands = { up, down, status, token, list, create, call, logs, help };
+const commands = { up, down, status, token, list, create, report, reported, call, logs, help };
 if (!commands[command]) fail(`Unknown command "${command}". Run: node driver.mjs help`);
 await commands[command](...args);
 
@@ -147,6 +152,7 @@ async function health() {
   return Promise.all([
     check('identity', `${urls.identity}/health`),
     check('discussions', `${urls.discussions}/health`),
+    check('moderation', `${urls.moderation}/health`),
     check('bff', `${urls.bff}/health`),
     check('client', urls.client),
   ]);
@@ -229,11 +235,14 @@ async function accessToken(email, { fresh = false } = {}) {
   if (!tokenResponse.ok) fail(`Token request failed: ${JSON.stringify(body)}`);
 
   state.tokens = { ...state.tokens, [email]: { token: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 } };
+  // Remember who the email is, so "reported" still finds a user after they are blocked and can't sign in.
+  const sub = JSON.parse(Buffer.from(body.access_token.split('.')[1], 'base64url').toString()).sub;
+  state.users = { ...state.users, [email]: sub };
   writeState(state);
   return body.access_token;
 }
 
-// ---- Discussions API -------------------------------------------------------------------------
+// ---- APIs ------------------------------------------------------------------------------------
 
 async function list(limit, before) {
   const query = new URLSearchParams({ ...(limit && { limit }), ...(before && { before }) });
@@ -245,9 +254,28 @@ async function create(text, email = defaultUser) {
   await call('POST', '/api/posts', JSON.stringify({ content: text }), email);
 }
 
+async function report(postId, email = defaultUser, category = 'Spam', text = 'Reported by the driver.') {
+  if (!postId) fail('Usage: report <postId> [email] [category] [text]');
+  await call('POST', '/api/reports', JSON.stringify({ postId, category, text }), email);
+}
+
+async function reported(user) {
+  if (!user) fail('Usage: reported <email|userId>');
+  let id = user;
+  if (user.includes('@')) {
+    id = readState().users?.[user];
+    if (!id) {
+      await accessToken(user);
+      id = readState().users[user];
+    }
+  }
+  await call('GET', `/api/reports/users/${id}`);
+}
+
 async function call(method = 'GET', path = '/api/posts', json, email = defaultUser) {
   const t = await accessToken(email);
-  const r = await fetch(urls.discussions + path, {
+  const base = path.startsWith('/api/reports') ? urls.moderation : urls.discussions;
+  const r = await fetch(base + path, {
     method: method.toUpperCase(),
     headers: { authorization: `Bearer ${t}`, ...(json && { 'content-type': 'application/json' }) },
     body: json,
@@ -298,7 +326,7 @@ function sleep(ms) {
 }
 
 function help() {
-  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 17).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 21).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
 
 function fail(message) {

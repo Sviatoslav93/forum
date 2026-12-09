@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 export interface User {
+  id: string; // the token's "sub"
   email: string;
   expiresAt: string;
 }

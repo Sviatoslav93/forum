@@ -92,7 +92,7 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 | **Report status** | `ReportStatus` | `Pending`, `Valid` or `Rejected`. | "state" |
 | **Pending** | `ReportStatus.Pending` | Filed, waiting for assessment. Does not count. Only used when AI moderation is on. | "new", "open" |
 | **Valid** | `ReportStatus.Valid` | Counts toward the blocking threshold. Without AI moderation, every filed report is valid immediately. | "approved", "accepted" |
-| **Rejected** ⚠️ | `ReportStatus.Rejected` | Assessed as not breaking any forum rule. Does not count. **It still uses up the reporter's one report** for that user (assumption A7). Not the same as a *duplicate report*, which is never stored. | "invalid", "declined" |
+| **Rejected** ⚠️ | `ReportStatus.Rejected` | Assessed as not breaking any forum rule. Does not count. **It still uses up the reporter's one report** for that user (assumption A8 in the README). Not the same as a *duplicate report*, which is never stored. | "invalid", "declined" |
 | **Record assessment** | `ReportedUser.RecordAssessment(...)` | Apply an assessment's verdict to a pending report, making it valid or rejected. | "approve", "review" |
 
 ### 4.4 Threshold and blocking policy
@@ -148,7 +148,7 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **Message ID** | The unique ID of one delivered integration event, used for idempotency. | `PostId` (a forum post is a "post", never a "message") |
 | **Read model** | A local, query-only copy of data, fed by events, such as `BlockedUsers` or `PostSnapshots`. | Aggregate |
 | **Client** | The Angular single-page app in the browser. It talks only to the BFF, never to the services directly. | The user (a person) |
-| **BFF** (backend for frontend) | `Forum.Bff`: an ASP.NET Core host with YARP. It serves the Angular build, owns login and logout, keeps the JWT in the session, and proxies `/api/**` to the services with `Authorization: Bearer`. In the prototype it is also the API gateway. | API gateway (shared by all clients; in the target design it sits behind one BFF per client) |
+| **BFF** (backend for frontend) | `Forum.Bff`: an ASP.NET Core host with YARP. It serves the Angular build, owns login and logout, keeps the JWT in the session, and proxies `/api/**` to the services with `Authorization: Bearer`: `/api/posts/**` to Discussions, `/api/reports/**` to Moderation. In the prototype it is also the API gateway. | API gateway (shared by all clients; in the target design it sits behind one BFF per client) |
 | **Session** | `forum.session`: an encrypted HttpOnly cookie (`SameSite=Strict`) issued by the BFF. It holds the user's JWT on the server side of the browser boundary, and expires with it. The identity server keeps its own sign-in cookie, `forum.identity`. | Token (the JWT inside it) |
 | **CSRF header** | `X-CSRF: 1`, which the BFF requires on every `/api/**` and `/bff/**` call (except the `/bff/login` and `/bff/register` navigations) so that other sites cannot use the session cookie. | |
 | **Entity** | `Entity<TId>` (`Forum.BuildingBlocks.Domain`): an object with identity. Two entities are equal when their type and ID match. | Value object |

@@ -57,7 +57,8 @@ var moderation = builder
     .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
 // Backend-for-frontend: owns the session cookie, signs users in through Identity and proxies
-// /api/posts to Discussions with the user's access token. Port 5200 (launchSettings.json).
+// /api/posts to Discussions and /api/reports to Moderation with the user's access token.
+// Port 5200 (launchSettings.json).
 var bff = builder
     .AddDotnetProject("bff", "../Frontend/Forum.Bff/Forum.Bff.csproj")
     .WithExternalHttpEndpoints()
@@ -65,7 +66,9 @@ var bff = builder
     .WithEnvironment("Auth__ClientSecret", bffClientSecret)
     .WaitFor(identity)
     .WithReference(discussions)
-    .WaitFor(discussions);
+    .WaitFor(discussions)
+    .WithReference(moderation)
+    .WaitFor(moderation);
 
 // The Angular dev server on http://localhost:4200. Its proxy (proxy.conf.json) sends /bff, /api
 // and the OpenID Connect callbacks to the BFF, so the browser only ever sees one origin.

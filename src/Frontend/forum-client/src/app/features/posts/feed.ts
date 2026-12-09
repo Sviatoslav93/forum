@@ -12,8 +12,11 @@ import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
 
+import { AuthService } from '../../core/auth.service';
+import { ReportDialog } from '../reports/report-dialog';
 import { PostComposer } from './post-composer';
 import { PostItem } from './post-item';
+import { PostSummary } from './posts.api';
 import { PostsStore } from './posts.store';
 
 // The unsent text survives the feed going away: when the session expires, Home swaps the feed for
@@ -41,7 +44,7 @@ function saveDraft(text: string): void {
 // talks to the store.
 @Component({
   selector: 'app-feed',
-  imports: [Button, Message, Skeleton, PostComposer, PostItem],
+  imports: [Button, Message, Skeleton, PostComposer, PostItem, ReportDialog],
   providers: [PostsStore],
   template: `
     @if (store.blocked()) {
@@ -76,7 +79,13 @@ function saveDraft(text: string): void {
     } @else if (store.items().length > 0) {
       <ul class="post-list" aria-label="Posts">
         @for (post of store.items(); track post.id) {
-          <li><app-post-item [post]="post" /></li>
+          <li>
+            <app-post-item
+              [post]="post"
+              [canReport]="post.authorId !== auth.user()?.id"
+              (report)="reporting.set(post)"
+            />
+          </li>
         }
         @if (store.nextCursor()) {
           @if (!store.error()) {
@@ -96,6 +105,8 @@ function saveDraft(text: string): void {
     } @else if (!store.error() && store.status() === 'idle') {
       <div class="empty"><strong>No posts yet</strong>Write the first one.</div>
     }
+
+    <app-report-dialog [post]="reporting()" (closed)="reporting.set(null)" />
 
     @if (store.error(); as error) {
       <p-message severity="warn" role="alert" styleClass="list-error">
@@ -175,6 +186,9 @@ function saveDraft(text: string): void {
 })
 export class Feed {
   protected readonly store = inject(PostsStore);
+  protected readonly auth = inject(AuthService);
+  // The post whose author is being reported, while the report dialog is open.
+  protected readonly reporting = signal<PostSummary | null>(null);
   private readonly messages = inject(MessageService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);

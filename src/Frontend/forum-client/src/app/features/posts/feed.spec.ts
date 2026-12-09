@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from 'primeng/api';
 
+import { AuthService } from '../../core/auth.service';
 import { Feed } from './feed';
 import { PostSummary, PostsPage } from './posts.api';
 
@@ -193,5 +195,35 @@ describe('Feed', () => {
     await answerFirstPage({ items: [post('2')], nextCursor: null });
 
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe('Feed reporting', () => {
+  it('offers "More actions" on other people\'s posts only', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: { user: signal({ id: 'me', email: 'me@forum.test', expiresAt: '' }) },
+        },
+      ],
+    });
+    const backend = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Feed);
+    await fixture.whenStable();
+
+    backend
+      .expectOne((r) => r.method === 'GET')
+      .flush({ items: [{ ...post('2'), authorId: 'me' }, post('1')], nextCursor: null });
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll('app-post-item');
+    expect(items[0].querySelector('[aria-label="More actions"]')).toBeNull();
+    expect(items[1].querySelector('[aria-label="More actions"]')).not.toBeNull();
+    backend.verify();
   });
 });
