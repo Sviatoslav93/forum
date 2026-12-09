@@ -5,6 +5,7 @@ var builder = DistributedApplication.CreateBuilder(args);
 var postgres = builder.AddPostgres("postgres").WithDataVolume();
 var identityDb = postgres.AddDatabase("identity-db", databaseName: "identity");
 var discussionsDb = postgres.AddDatabase("discussions-db", databaseName: "discussions");
+var moderationDb = postgres.AddDatabase("moderation-db", databaseName: "moderation");
 
 // The message broker for integration events. Each service publishes from its own outbox and consumes
 // from its own queue (see Forum.BuildingBlocks.Messaging); the management UI shows the queues.
@@ -38,6 +39,19 @@ var discussions = builder
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
     .WaitFor(identity)
     // The Scalar API reference (Development only), linked from the dashboard.
+    .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
+
+// Moderation: reports about users. Keeps its own copies of posts (PostCreated) and blocked users
+// (UserBlocked), and publishes UserReportThresholdReached when enough users report someone. Port 5500
+// (launchSettings.json). The browser reaches it through the BFF (/api/reports).
+var moderation = builder
+    .AddDotnetProject("moderation", "../Moderation/Forum.Moderation.Api/Forum.Moderation.Api.csproj")
+    .WithReference(moderationDb)
+    .WaitFor(moderationDb)
+    .WithReference(messaging)
+    .WaitFor(messaging)
+    .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
+    .WaitFor(identity)
     .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
 // Backend-for-frontend: owns the session cookie, signs users in through Identity and proxies
