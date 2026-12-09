@@ -21,15 +21,15 @@ public static class CreatePostEndpoint
             .MapPost("", HandleAsync)
             .WithName("CreatePost")
             .WithSummary("Create a post")
-            .WithDescription(
-                "Publishes a post by the token's user. Content is 1-5000 characters, not only whitespace."
-            )
+            .WithDescription("Publishes a post by the token's user. Content is 1-5000 characters, not only whitespace.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden);
         return posts;
     }
 
-    private static async Task<Results<Created<CreatePostResponse>, UnauthorizedHttpResult, ProblemHttpResult>> HandleAsync(
+    private static async Task<
+        Results<Created<CreatePostResponse>, UnauthorizedHttpResult, ProblemHttpResult>
+    > HandleAsync(
         CreatePostRequest request,
         ClaimsPrincipal user,
         ICommandHandler<CreatePostCommand, PostId> handler,
