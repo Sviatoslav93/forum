@@ -17,6 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Moderation\Forum.Moderation.Api\Forum.Moderation.Api.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Moderation.Api\Forum.Moderation.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -20,6 +20,9 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Forum.AppHost/Forum.AppHost.csproj" />
+    <Project Path="src/Forum.Discussions.Api/Forum.Discussions.Api.csproj" />
+    <Project Path="src/Forum.Identity.Api/Forum.Identity.Api.csproj" />
+    <Project Path="src/Forum.Moderation.Api/Forum.Moderation.Api.csproj" />
   </Folder>
   <Folder Name="/src/common/">
     <Project Path="src/common/Forum.BuildingBlocks.Api/Forum.BuildingBlocks.Api.csproj" />
@@ -29,38 +32,21 @@
     <Project Path="src/common/Forum.Contracts/Forum.Contracts.csproj" />
     <Project Path="src/common/Forum.ServiceDefaults/Forum.ServiceDefaults.csproj" />
   </Folder>
-  <Folder Name="/src/Discussions/">
-    <Project Path="src/Discussions/Forum.Discussions.Api/Forum.Discussions.Api.csproj" />
-  </Folder>
   <Folder Name="/src/Frontend/">
     <Project Path="src/Frontend/Forum.Bff/Forum.Bff.csproj" />
   </Folder>
-  <Folder Name="/src/Identity/">
-    <Project Path="src/Identity/Forum.Identity.Api/Forum.Identity.Api.csproj" />
-  </Folder>
-  <Folder Name="/src/Moderation/">
-    <Project Path="src/Moderation/Forum.Moderation.Api/Forum.Moderation.Api.csproj" />
-  </Folder>
   <Folder Name="/tests/">
     <File Path="tests/.editorconfig" />
+    <Project Path="tests/Forum.Bff.IntegrationTests/Forum.Bff.IntegrationTests.csproj" />
+    <Project Path="tests/Forum.Discussions.Api.IntegrationTests/Forum.Discussions.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Forum.Discussions.Api.Tests/Forum.Discussions.Api.Tests.csproj" />
+    <Project Path="tests/Forum.Identity.Api.IntegrationTests/Forum.Identity.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Forum.Moderation.Api.IntegrationTests/Forum.Moderation.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Forum.Moderation.Api.Tests/Forum.Moderation.Api.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/common/">
     <Project Path="tests/common/Forum.BuildingBlocks.Domain.Tests/Forum.BuildingBlocks.Domain.Tests.csproj" />
     <Project Path="tests/common/Forum.BuildingBlocks.Messaging.IntegrationTests/Forum.BuildingBlocks.Messaging.IntegrationTests.csproj" />
     <Project Path="tests/common/Forum.Testing/Forum.Testing.csproj" />
-  </Folder>
-  <Folder Name="/tests/Discussions/">
-    <Project Path="tests/Discussions/Forum.Discussions.Api.IntegrationTests/Forum.Discussions.Api.IntegrationTests.csproj" />
-    <Project Path="tests/Discussions/Forum.Discussions.Api.Tests/Forum.Discussions.Api.Tests.csproj" />
-  </Folder>
-  <Folder Name="/tests/Moderation/">
-    <Project Path="tests/Moderation/Forum.Moderation.Api.IntegrationTests/Forum.Moderation.Api.IntegrationTests.csproj" />
-    <Project Path="tests/Moderation/Forum.Moderation.Api.Tests/Forum.Moderation.Api.Tests.csproj" />
-  </Folder>
-  <Folder Name="/tests/Frontend/">
-    <Project Path="tests/Frontend/Forum.Bff.IntegrationTests/Forum.Bff.IntegrationTests.csproj" />
-  </Folder>
-  <Folder Name="/tests/Identity/">
-    <Project Path="tests/Identity/Forum.Identity.Api.IntegrationTests/Forum.Identity.Api.IntegrationTests.csproj" />
   </Folder>
 </Solution>

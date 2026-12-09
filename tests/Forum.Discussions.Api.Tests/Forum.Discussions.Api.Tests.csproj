@@ -5,10 +5,8 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
@@ -16,11 +14,9 @@
   <ItemGroup>
     <Using Include="Shouldly" />
     <Using Include="Xunit" />
-    <Using Include="Forum.Testing" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\common\Forum.Testing\Forum.Testing.csproj" />
-    <ProjectReference Include="..\..\..\src\Identity\Forum.Identity.Api\Forum.Identity.Api.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Discussions.Api\Forum.Discussions.Api.csproj" />
   </ItemGroup>
 </Project>

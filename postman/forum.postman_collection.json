@@ -2005,7 +2005,7 @@
         },
         {
           "name": "OpenAPI (Development only)",
-          "description": "The generated API spec and the Scalar API reference. Served only in Development, without a token. The committed copy is src/Discussions/Forum.Discussions.Api/openapi.json.",
+          "description": "The generated API spec and the Scalar API reference. Served only in Development, without a token. The committed copy is src/Forum.Discussions.Api/openapi.json.",
           "item": [
             {
               "name": "OpenAPI document, no token → 200",
