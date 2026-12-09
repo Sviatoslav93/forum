@@ -23,6 +23,7 @@ describe('Feed', () => {
   let page: HTMLElement;
 
   beforeEach(() => {
+    sessionStorage.clear();
     messages = { add: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -143,5 +144,54 @@ describe('Feed', () => {
     expect(page.textContent).toContain("Your account is blocked, so you can't post.");
     expect(page.querySelectorAll('app-post-item')).toHaveLength(1);
     expect(messages.add).not.toHaveBeenCalled();
+  });
+
+  async function type(value: string) {
+    const textarea = page.querySelector('textarea')!;
+    textarea.value = value;
+    textarea.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  it('keeps text typed while the post was being sent', async () => {
+    await answerFirstPage({ items: [], nextCursor: null });
+    await type('Hello');
+
+    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await type('Hello, and more');
+    backend
+      .expectOne({ method: 'POST', url: '/api/posts' })
+      .flush({ id: '2' }, { status: 201, statusText: 'Created' });
+    await settle();
+    await answerFirstPage({ items: [post('2')], nextCursor: null });
+
+    expect(page.querySelector('textarea')!.value).toBe('Hello, and more');
+  });
+
+  it('keeps an unsent draft when the feed goes away (session expired) and restores it', async () => {
+    await answerFirstPage({ items: [], nextCursor: null });
+    await type('A long post');
+    fixture.destroy();
+
+    const again = TestBed.createComponent(Feed);
+    await again.whenStable();
+    backend.expectOne((r) => r.method === 'GET').flush({ items: [], nextCursor: null });
+
+    expect((again.nativeElement as HTMLElement).querySelector('textarea')!.value).toBe(
+      'A long post',
+    );
+  });
+
+  it('forgets the draft once it is published', async () => {
+    await answerFirstPage({ items: [], nextCursor: null });
+    await type('Hello');
+    page.querySelector('form')!.dispatchEvent(new Event('submit'));
+    backend
+      .expectOne({ method: 'POST', url: '/api/posts' })
+      .flush({ id: '2' }, { status: 201, statusText: 'Created' });
+    await settle();
+    await answerFirstPage({ items: [post('2')], nextCursor: null });
+
+    expect(sessionStorage.length).toBe(0);
   });
 });

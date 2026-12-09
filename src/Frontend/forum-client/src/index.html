@@ -16,7 +16,10 @@
         } catch {
           // no storage: follow the system setting
         }
-        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        const dark =
+          saved === 'light' || saved === 'dark'
+            ? saved === 'dark'
+            : matchMedia('(prefers-color-scheme: dark)').matches;
         document.documentElement.classList.toggle('app-dark', dark);
       })();
     </script>

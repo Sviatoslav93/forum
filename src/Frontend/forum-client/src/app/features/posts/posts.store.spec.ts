@@ -170,4 +170,17 @@ describe('PostsStore', () => {
     expect(store.items().map((p) => p.id)).toEqual(['3', '2']);
     expect(store.nextCursor()).toBe('2');
   });
+
+  it('after a failed refresh with older pages loaded, "Try again" fetches the first page', async () => {
+    await loadFirst({ items: [post('2')], nextCursor: '2' });
+
+    const refresh = store.loadFirst();
+    backend.expectOne((r) => !r.params.has('before')).flush(null, { status: 503, statusText: 'x' });
+    await refresh;
+
+    const retry = store.retry();
+    await answerList({ items: [post('3'), post('2')], nextCursor: '2' });
+    await retry;
+    expect(store.items().map((p) => p.id)).toEqual(['3', '2']);
+  });
 });

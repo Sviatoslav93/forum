@@ -1,4 +1,12 @@
-import { Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Message } from 'primeng/message';
@@ -7,6 +15,27 @@ import { Skeleton } from 'primeng/skeleton';
 import { PostComposer } from './post-composer';
 import { PostItem } from './post-item';
 import { PostsStore } from './posts.store';
+
+// The unsent text survives the feed going away: when the session expires, Home swaps the feed for
+// the welcome card, and after signing in again the user gets the text back. Per tab, not kept.
+export const DRAFT_STORAGE_KEY = 'forum-draft';
+
+function readDraft(): string {
+  try {
+    return sessionStorage.getItem(DRAFT_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveDraft(text: string): void {
+  try {
+    if (text) sessionStorage.setItem(DRAFT_STORAGE_KEY, text);
+    else sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // No storage: the draft lives only as long as the page.
+  }
+}
 
 // The signed-in home page: the composer on top, the newest posts below. The only component that
 // talks to the store.
@@ -150,7 +179,7 @@ export class Feed {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  protected readonly draft = signal('');
+  protected readonly draft = signal(readDraft());
   protected readonly skeletons = [
     ['35%', '90%'],
     ['28%', '70%'],
@@ -158,12 +187,14 @@ export class Feed {
   ];
 
   constructor() {
+    effect(() => saveDraft(this.draft()));
     void this.store.loadFirst();
   }
 
   protected async publish(content: string): Promise<void> {
     if (await this.store.publish(content)) {
-      this.draft.set('');
+      // The box stays editable while the post is sent: keep anything typed since.
+      if (this.draft() === content) this.draft.set('');
       this.messages.add({ severity: 'success', summary: 'Post published', life: 3000 });
     }
   }

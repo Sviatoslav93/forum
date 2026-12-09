@@ -25,6 +25,8 @@ export class PostsStore {
   // Bumped by loadFirst(): an answer to an older request (e.g. a 'Load more' still in flight when a
   // publish fetches the first page again) is dropped instead of mixing two versions of the list.
   private generation = 0;
+  // Which request the list error came from, so "Try again" repeats that one.
+  private failedRequest: 'first' | 'more' = 'first';
 
   // Posts loaded so far, newest first.
   readonly items = this._items.asReadonly();
@@ -53,7 +55,7 @@ export class PostsStore {
       this._nextCursor.set(page.nextCursor);
       this._status.set('idle');
     } catch {
-      if (generation === this.generation) this.failed();
+      if (generation === this.generation) this.failed('first');
     }
   }
 
@@ -73,13 +75,13 @@ export class PostsStore {
       this._nextCursor.set(page.nextCursor);
       this._status.set('idle');
     } catch {
-      if (generation === this.generation) this.failed();
+      if (generation === this.generation) this.failed('more');
     }
   }
 
   // "Try again" after a list error: the page that failed.
   retry(): Promise<void> {
-    return this._items().length > 0 && this._nextCursor() ? this.loadMore() : this.loadFirst();
+    return this.failedRequest === 'more' ? this.loadMore() : this.loadFirst();
   }
 
   // Returns whether the post was published. On success the first page is fetched again: the API
@@ -115,7 +117,8 @@ export class PostsStore {
     return status === 'loading' || status === 'loadingMore';
   }
 
-  private failed(): void {
+  private failed(request: 'first' | 'more'): void {
+    this.failedRequest = request;
     this._status.set('error');
     this._error.set(LIST_ERROR);
   }
