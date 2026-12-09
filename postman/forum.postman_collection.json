@@ -1,0 +1,2625 @@
+{
+  "info": {
+    "_postman_id": "8f3c1d2e-5b6a-4c7d-9e8f-0a1b2c3d4e5f",
+    "name": "Forum",
+    "description": "Tests for the Forum services, run against the Aspire AppHost (`dotnet run --project src/Forum.AppHost`).\n\n1. Import `forum.local.postman_environment.json` and select the **Forum (local Aspire)** environment. Set its `bffClientSecret`: the AppHost's generated `bff-client-secret` parameter. Copy it from the Aspire dashboard: bff → Environment → `Auth__ClientSecret`. (newman: `-e postman/forum.local.postman_environment.json --env-var bffClientSecret=...`)\n2. Run the whole collection in order (Collection Runner or newman). '1. Auth' signs in as `userEmail` (a seeded demo user, password `forum-demo`) and stores the access token the later folders use.\n\nPorts: Identity 5300, Discussions 5400, BFF 5200.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "0. Health",
+      "description": "Aspire service-defaults health endpoints (mapped in Development only).",
+      "item": [
+        {
+          "name": "Identity /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identity /alive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/alive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Discussions /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{discussionsUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Discussions /alive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{discussionsUrl}}/alive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{bffUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "BFF /alive",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{bffUrl}}/alive"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. Auth (scripted login → access token)",
+      "description": "Runs the authorization code + PKCE flow the BFF uses, without a browser: it signs in on the identity server's login page, gets a code and redeems it as the forum-bff client. Run the folder in order; the access token lands in {{accessToken}}, which the Discussions folder uses.\n\nNeeds {{bffClientSecret}} from the selected environment: the AppHost's generated `bff-client-secret` parameter. Copy it from the Aspire dashboard: bff → Environment → `Auth__ClientSecret`.",
+      "item": [
+        {
+          "name": "Sign out of the identity server",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/endsession",
+            "description": "Clears any identity-server session in the cookie jar, so the next steps sign in as {{userEmail}}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"signed out\", () => pm.expect(pm.response.code).to.be.oneOf([200, 302]));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize without a session → login page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}{{authorizePath}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// PKCE (S256) + state for an authorization code request as the forum-bff client.",
+                  "const CryptoJS = require('crypto-js');",
+                  "const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';",
+                  "const random = n => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');",
+                  "const b64url = s => s.replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "",
+                  "const verifier = random(64);",
+                  "const challenge = b64url(CryptoJS.SHA256(verifier).toString(CryptoJS.enc.Base64));",
+                  "const state = random(24);",
+                  "",
+                  "const query = [",
+                  "    ['client_id', pm.variables.get('clientId')],",
+                  "    ['response_type', 'code'],",
+                  "    ['redirect_uri', pm.variables.get('redirectUri')],",
+                  "    ['scope', 'openid email profile'],",
+                  "    ['code_challenge', challenge],",
+                  "    ['code_challenge_method', 'S256'],",
+                  "    ['state', state],",
+                  "].map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');",
+                  "",
+                  "const authorizePath = '/connect/authorize?' + query;",
+                  "pm.collectionVariables.set('pkceVerifier', verifier);",
+                  "pm.collectionVariables.set('oauthState', state);",
+                  "pm.collectionVariables.set('authorizePath', authorizePath);",
+                  "pm.collectionVariables.set('authorizePathEncoded', encodeURIComponent(authorizePath));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                  "pm.test(\"redirects to /Account/Login\", () => pm.expect(pm.response.headers.get('Location')).to.include('/Account/Login'));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Login page (antiforgery token)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login?ReturnUrl={{authorizePathEncoded}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const html = pm.response.text();",
+                  "const match = html.match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/)",
+                  "    || html.match(/value=\"([^\"]+)\"[^>]*name=\"__RequestVerificationToken\"/);",
+                  "pm.test(\"has antiforgery token\", () => pm.expect(match).to.not.be.null);",
+                  "pm.collectionVariables.set('antiforgeryToken', match ? match[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (POST credentials)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login?ReturnUrl={{authorizePathEncoded}}",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Email",
+                  "value": "{{userEmail}}"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "{{userPassword}}"
+                },
+                {
+                  "key": "ReturnUrl",
+                  "value": "{{authorizePath}}"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{antiforgeryToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"signed in: 302 back to /connect/authorize\", () => {",
+                  "    pm.response.to.have.status(302);",
+                  "    pm.expect(pm.response.headers.get('Location')).to.include('/connect/authorize');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize with a session → code",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}{{authorizePath}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                  "const location = pm.response.headers.get('Location') || '';",
+                  "pm.test(\"redirects to redirect_uri\", () => pm.expect(location).to.include(pm.variables.get('redirectUri')));",
+                  "const params = {};",
+                  "(location.split('?')[1] || '').split('&').forEach(p => {",
+                  "    const [k, v] = p.split('=');",
+                  "    params[decodeURIComponent(k)] = decodeURIComponent(v || '');",
+                  "});",
+                  "pm.test(\"state round-trips\", () => pm.expect(params.state).to.eql(pm.collectionVariables.get('oauthState')));",
+                  "pm.test(\"has code\", () => pm.expect(params.code).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('authCode', params.code || '');"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Token (code + PKCE verifier)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code"
+                },
+                {
+                  "key": "code",
+                  "value": "{{authCode}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{redirectUri}}"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "{{pkceVerifier}}"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{bffClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const decodeSegment = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')));",
+                  "const encodeSegment = o => btoa(JSON.stringify(o)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                  "",
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"bearer access token and id token\", () => {",
+                  "    pm.expect(body.token_type).to.eql('Bearer');",
+                  "    pm.expect(body.access_token).to.be.a('string');",
+                  "    pm.expect(body.id_token).to.be.a('string');",
+                  "});",
+                  "pm.test(\"no refresh token\", () => pm.expect(body).to.not.have.property('refresh_token'));",
+                  "pm.collectionVariables.set('accessToken', body.access_token);",
+                  "",
+                  "const claims = decodeSegment(body.access_token.split('.')[1]);",
+                  "pm.test(\"audience forum-api\", () => pm.expect([].concat(claims.aud)).to.include('forum-api'));",
+                  "pm.test(\"sub, email and name claims\", () => {",
+                  "    pm.expect(claims.sub).to.match(/^[0-9a-f-]{36}$/);",
+                  "    pm.expect(claims.email).to.eql(pm.variables.get('userEmail'));",
+                  "    pm.expect(claims.name).to.eql(pm.variables.get('userEmail'));",
+                  "});",
+                  "pm.test(\"lives about an hour\", () => pm.expect(claims.exp - claims.iat).to.be.within(3500, 3700));",
+                  "pm.collectionVariables.set('userId', claims.sub);",
+                  "pm.collectionVariables.set('idToken', body.id_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token: code cannot be redeemed twice",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code"
+                },
+                {
+                  "key": "code",
+                  "value": "{{authCode}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{redirectUri}}"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "{{pkceVerifier}}"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{bffClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400 invalid_grant\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().error).to.eql('invalid_grant');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Identity (OpenID Connect)",
+      "description": "Contract and negative tests for the identity server (:5300).",
+      "item": [
+        {
+          "name": "Discovery document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/.well-known/openid-configuration"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test(\"issuer\", () => pm.expect(d.issuer).to.eql(pm.variables.get('identityUrl') + '/'));",
+                  "pm.test(\"endpoints\", () => {",
+                  "    pm.expect(d.authorization_endpoint).to.include('/connect/authorize');",
+                  "    pm.expect(d.token_endpoint).to.include('/connect/token');",
+                  "    pm.expect(d.end_session_endpoint).to.include('/connect/endsession');",
+                  "});",
+                  "pm.test(\"code flow, S256 only\", () => {",
+                  "    pm.expect(d.grant_types_supported).to.include('authorization_code');",
+                  "    pm.expect(d.code_challenge_methods_supported).to.eql(['S256']);",
+                  "});",
+                  "pm.test(\"scopes\", () => pm.expect(d.scopes_supported).to.include.members(['openid', 'email', 'profile']));",
+                  "pm.collectionVariables.set('jwksUri', d.jwks_uri);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "JWKS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{jwksUri}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has signing keys\", () => pm.expect(pm.response.json().keys).to.be.an('array').that.is.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authorize: unknown client",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id=nope&response_type=code&redirect_uri={{redirectUri}}&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize: unregistered redirect_uri",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id={{clientId}}&response_type=code&redirect_uri=https://evil.example/cb&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400, no redirect to the attacker\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Location') || '').to.not.include('evil.example');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize: PKCE missing",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id={{clientId}}&response_type=code&redirect_uri={{redirectUri}}&scope=openid&state=xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"rejected (400, or redirect back with error=)\", () => {",
+                  "    const location = pm.response.headers.get('Location') || '';",
+                  "    const redirectedWithError = pm.response.code === 302 && location.includes('error=');",
+                  "    pm.expect(pm.response.code === 400 || redirectedWithError, 'status ' + pm.response.code + ', Location ' + location).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize: plain PKCE refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id={{clientId}}&response_type=code&redirect_uri={{redirectUri}}&scope=openid&code_challenge=abcdefghijklmnopqrstuvwxyzabcdefghijklmnopq&code_challenge_method=plain&state=xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"rejected (400, or redirect back with error=)\", () => {",
+                  "    const location = pm.response.headers.get('Location') || '';",
+                  "    const redirectedWithError = pm.response.code === 302 && location.includes('error=');",
+                  "    pm.expect(pm.response.code === 400 || redirectedWithError, 'status ' + pm.response.code + ', Location ' + location).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize: implicit flow refused",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id={{clientId}}&response_type=token&redirect_uri={{redirectUri}}&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=xyz"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"rejected (400, or redirect back with error=)\", () => {",
+                  "    const location = pm.response.headers.get('Location') || '';",
+                  "    const redirectedWithError = pm.response.code === 302 && location.includes('error=');",
+                  "    pm.expect(pm.response.code === 400 || redirectedWithError, 'status ' + pm.response.code + ', Location ' + location).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Authorize: prompt=create → register page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/connect/authorize?client_id={{clientId}}&response_type=code&redirect_uri={{redirectUri}}&scope=openid&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256&state=xyz&prompt=create"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 302 to /Account/Register, prompt dropped\", () => {",
+                  "    pm.response.to.have.status(302);",
+                  "    const location = pm.response.headers.get('Location');",
+                  "    pm.expect(location).to.include('/Account/Register');",
+                  "    pm.expect(decodeURIComponent(location)).to.not.include('prompt=create');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Token: client_credentials refused",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{bffClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"grant refused\", () => pm.expect(pm.response.json().error).to.be.oneOf(['unsupported_grant_type', 'unauthorized_client']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token: wrong client secret",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code"
+                },
+                {
+                  "key": "code",
+                  "value": "whatever"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{redirectUri}}"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "wrong-secret"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"invalid_client\", () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+                  "    pm.expect(pm.response.json().error).to.eql('invalid_client');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token: bogus code",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/connect/token",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code"
+                },
+                {
+                  "key": "code",
+                  "value": "not-a-real-code"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "{{redirectUri}}"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{bffClientSecret}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400 invalid_grant\", () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().error).to.eql('invalid_grant');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login page",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const html = pm.response.text();",
+                  "const match = html.match(/name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"/)",
+                  "    || html.match(/value=\"([^\"]+)\"[^>]*name=\"__RequestVerificationToken\"/);",
+                  "pm.test(\"has antiforgery token\", () => pm.expect(match).to.not.be.null);",
+                  "pm.collectionVariables.set('antiforgeryToken', match ? match[1] : '');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login: wrong password",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Email",
+                  "value": "frank@forum.test"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "definitely-wrong"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{antiforgeryToken}}"
+                }
+              ]
+            },
+            "description": "Uses frank@forum.test, not {{userEmail}}: each failure counts toward that account's lockout."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"stays on the page with a generic message\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.text()).to.include('Invalid email or password.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Login: unknown email, same message",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Email",
+                  "value": "nobody-{{$timestamp}}@forum.test"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "whatever-123"
+                },
+                {
+                  "key": "__RequestVerificationToken",
+                  "value": "{{antiforgeryToken}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"does not reveal whether the account exists\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.text()).to.include('Invalid email or password.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Login: missing antiforgery token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{identityUrl}}/Account/Login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Input.Email",
+                  "value": "{{userEmail}}"
+                },
+                {
+                  "key": "Input.Password",
+                  "value": "{{userPassword}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Discussions API",
+      "description": "Calls the Discussions API (:5400) directly with the bearer token from '1. Auth'. Run that folder first. The happy-path checks assume nobody else posts during the run.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Posts: happy path",
+          "item": [
+            {
+              "name": "Create post A",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Postman post A {{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                      "const id = pm.response.json().id;",
+                      "pm.test(\"returns a Guid v7 id\", () => pm.expect(id).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/));",
+                      "pm.collectionVariables.set('postAId', id);",
+                      "pm.collectionVariables.set('postAContent', JSON.parse(pm.request.body.raw).content);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create post B",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Postman post B {{$timestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('postBId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List posts (defaults)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"page shape\", () => {",
+                      "    pm.expect(body.items).to.be.an('array').that.is.not.empty;",
+                      "    pm.expect(body.items.length).to.be.at.most(20);",
+                      "    pm.expect(body).to.have.property('nextCursor');",
+                      "});",
+                      "pm.test(\"item shape\", () => pm.expect(body.items[0]).to.have.all.keys('id', 'authorId', 'authorName', 'content', 'createdAt'));",
+                      "pm.test(\"newest first\", () => {",
+                      "    const ids = body.items.map(p => p.id);",
+                      "    pm.expect(ids).to.eql([...ids].sort().reverse());",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Page 1 (limit=1) → post B",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"newest is post B\", () => pm.expect(body.items[0].id).to.eql(pm.collectionVariables.get('postBId')));",
+                      "pm.test(\"author comes from the token\", () => {",
+                      "    pm.expect(body.items[0].authorId).to.eql(pm.collectionVariables.get('userId'));",
+                      "    pm.expect(body.items[0].authorName).to.eql(pm.variables.get('userEmail'));",
+                      "});",
+                      "pm.test(\"nextCursor is the last item's id\", () => pm.expect(body.nextCursor).to.eql(body.items[0].id));",
+                      "pm.collectionVariables.set('nextCursor', body.nextCursor);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Page 2 (before=cursor) → post A",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=1&before={{nextCursor}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const p = pm.response.json().items[0];",
+                      "pm.test(\"next is post A, content round-trips\", () => {",
+                      "    pm.expect(p.id).to.eql(pm.collectionVariables.get('postAId'));",
+                      "    pm.expect(p.content).to.eql(pm.collectionVariables.get('postAContent'));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Before the lowest id → empty last page",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?before=00000000-0000-0000-0000-000000000000"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"empty, no cursor\", () => {",
+                      "    pm.expect(pm.response.json().items).to.eql([]);",
+                      "    pm.expect(pm.response.json().nextCursor).to.be.null;",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "limit=100 (max) allowed",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=100"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Content of exactly 5000 chars",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"content\": \"{{content5000}}\" }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('content5000', 'a'.repeat(5000));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 201\", () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unicode and markup stored verbatim",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Привіт 👋 <script>alert(1)</script> & \\\"quotes\\\"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('unicodePostId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unicode post reads back unchanged",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const p = pm.response.json().items[0];",
+                      "pm.test(\"same post, same text\", () => {",
+                      "    pm.expect(p.id).to.eql(pm.collectionVariables.get('unicodePostId'));",
+                      "    pm.expect(p.content).to.eql('Привіт 👋 <script>alert(1)</script> & \"quotes\"');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Author fields in the body are ignored",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Spoof attempt {{$timestamp}}\",\n  \"authorId\": \"11111111-1111-1111-1111-111111111111\",\n  \"authorName\": \"admin@forum.test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                      "pm.collectionVariables.set('spoofPostId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Spoofed post has the real author",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=1"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const p = pm.response.json().items[0];",
+                      "pm.test(\"author from the token\", () => {",
+                      "    pm.expect(p.id).to.eql(pm.collectionVariables.get('spoofPostId'));",
+                      "    pm.expect(p.authorId).to.eql(pm.collectionVariables.get('userId'));",
+                      "    pm.expect(p.authorName).to.eql(pm.variables.get('userEmail'));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Posts: validation",
+          "item": [
+            {
+              "name": "Empty content",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must be 1-5000 characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Whitespace-only content",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"   \\n\\t \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must be 1-5000 characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Null content",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": null\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must be 1-5000 characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Missing content property",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must be 1-5000 characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Content of 5001 chars",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"content\": \"{{content5001}}\" }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('content5001', 'a'.repeat(5001));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must be 1-5000 characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "NUL character in content",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"content\": \"a\\u0000b\" }",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Post content must not contain NUL characters.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Errors list in the problem",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"errors[] with code and message\", () => {",
+                      "    const errors = pm.response.json().errors;",
+                      "    pm.expect(errors).to.be.an('array').with.lengthOf(1);",
+                      "    pm.expect(errors[0]).to.have.all.keys('code', 'message');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Malformed JSON",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{ \"content\": ",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "No body",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "limit=0",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=0"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Limit must be 1-100.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "limit=101",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=101"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Limit must be 1-100.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "limit=-5",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=-5"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"Limit must be 1-100.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "limit not a number",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?limit=abc"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "before not a Guid",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts?before=not-a-guid"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Posts: authentication",
+          "item": [
+            {
+              "name": "List without a token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                      "pm.test(\"Bearer challenge\", () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.include('Bearer'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Create without a token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{discussionsUrl}}/api/posts",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"anonymous\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Garbage token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "not.a.jwt",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Tampered token (payload changed)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{tamperedToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const decodeSegment = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')));",
+                      "const encodeSegment = o => btoa(JSON.stringify(o)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                      "",
+                      "// Same header and signature, a different sub: the signature no longer matches.",
+                      "const [h, p, s] = pm.collectionVariables.get('accessToken').split('.');",
+                      "const claims = decodeSegment(p);",
+                      "claims.sub = '11111111-1111-1111-1111-111111111111';",
+                      "pm.collectionVariables.set('tamperedToken', [h, encodeSegment(claims), s].join('.'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unsigned token (alg none)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{unsignedToken}}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const decodeSegment = s => JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')));",
+                      "const encodeSegment = o => btoa(JSON.stringify(o)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');",
+                      "",
+                      "const claims = decodeSegment(pm.collectionVariables.get('accessToken').split('.')[1]);",
+                      "pm.collectionVariables.set('unsignedToken', encodeSegment({ alg: 'none', typ: 'JWT' }) + '.' + encodeSegment(claims) + '.');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "ID token is not an access token",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{idToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Set idToken from the token response first, or skip. Audience is forum-bff, not forum-api."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.collectionVariables.get('idToken')) { pm.collectionVariables.set('idToken', 'missing'); }"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI (Development only)",
+          "description": "The generated API spec and the Scalar API reference. Served only in Development, without a token. The committed copy is src/Discussions/Forum.Discussions.Api/openapi.json.",
+          "item": [
+            {
+              "name": "OpenAPI document, no token → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/openapi/v1.json",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const d = pm.response.json();",
+                      "pm.test(\"OpenAPI 3.1\", () => pm.expect(d.openapi).to.match(/^3.1./));",
+                      "pm.test(\"both operations on /api/posts\", () => {",
+                      "    const p = d.paths['/api/posts'];",
+                      "    pm.expect(p.post.operationId).to.eql('CreatePost');",
+                      "    pm.expect(p.get.operationId).to.eql('ListPosts');",
+                      "    pm.expect(Object.keys(p.post.responses)).to.include.members(['201', '400', '401', '403']);",
+                      "    pm.expect(Object.keys(p.get.responses)).to.include.members(['200', '400', '401']);",
+                      "    pm.expect(p.get.parameters.map(x => x.name)).to.include.members(['limit', 'before']);",
+                      "});",
+                      "pm.test(\"Bearer security scheme\", () => {",
+                      "    const s = d.components.securitySchemes.Bearer;",
+                      "    pm.expect(s.type).to.eql('http');",
+                      "    pm.expect(s.scheme).to.eql('bearer');",
+                      "    pm.expect(d.paths['/api/posts'].post.security[0]).to.have.property('Bearer');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Scalar API reference, no token → 200",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/scalar/",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"HTML page\", () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html'));",
+                      "pm.test(\"Scalar\", () => pm.expect(pm.response.text()).to.include('Scalar'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. BFF",
+      "description": "The BFF (:5200): the X-CSRF header rule, sign-in redirects, open-redirect guards and a full cookie session. It has no /api routes to the services yet.",
+      "item": [
+        {
+          "name": "CSRF and routing",
+          "item": [
+            {
+              "name": "/bff/user without X-CSRF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/user"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"X-CSRF\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "/api/... without X-CSRF",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/api/posts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"X-CSRF\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "X-CSRF with a wrong value",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "true"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/user"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"X-CSRF\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown /bff path → 404",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/nope"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Unknown /api path → 404",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/api/nope"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 404\", () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Sign-in redirects",
+          "item": [
+            {
+              "name": "/bff/login → identity authorize",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=/posts"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                      "const location = pm.response.headers.get('Location');",
+                      "pm.test(\"to the identity server, code + PKCE S256\", () => {",
+                      "    pm.expect(location).to.include(pm.variables.get('identityUrl') + '/connect/authorize');",
+                      "    pm.expect(location).to.include('response_type=code');",
+                      "    pm.expect(location).to.include('code_challenge_method=S256');",
+                      "    pm.expect(location).to.not.include('prompt=');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "/bff/register → prompt=create",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/register"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                      "pm.test(\"asks for the registration page\", () => pm.expect(pm.response.headers.get('Location')).to.include('prompt=create'));"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Open redirect: //evil.example",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=//evil.example"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"returnUrl must be a path on this site.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Open redirect: absolute URL",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=https://evil.example/"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"returnUrl must be a path on this site.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Open redirect: /\\evil.example",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=/%5Cevil.example"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"returnUrl must be a path on this site.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Open redirect: control character",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=/%09/evil.example"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"returnUrl must be a path on this site.\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Callback with a bad state → login page",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/signin-oidc?code=x&state=bogus"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"302 to the client's login page\", () => {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get('Location')).to.include('/login?error=signin');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            }
+          ]
+        },
+        {
+          "name": "Session (uses the identity session from '1. Auth')",
+          "item": [
+            {
+              "name": "/bff/user signed out → 401",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/user"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout without a session",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Start sign-in",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffUrl}}/bff/login?returnUrl=/"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                      "pm.collectionVariables.set('bffAuthorizeUrl', pm.response.headers.get('Location'));"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "Identity authorize (existing session) → callback",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffAuthorizeUrl}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 302\", () => pm.response.to.have.status(302));",
+                      "const location = pm.response.headers.get('Location') || '';",
+                      "pm.test(\"back to /signin-oidc with a code (run '1. Auth' first if this went to /Account/Login)\", () => {",
+                      "    pm.expect(location).to.include('/signin-oidc');",
+                      "    pm.expect(location).to.include('code=');",
+                      "});",
+                      "pm.collectionVariables.set('bffCallbackUrl', location);"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "BFF callback → session cookie",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{bffCallbackUrl}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"302 to the returnUrl\", () => {",
+                      "    pm.response.to.have.status(302);",
+                      "    pm.expect(pm.response.headers.get('Location')).to.eql('/');",
+                      "});",
+                      "pm.test(\"sets forum.session, HttpOnly, SameSite=Strict\", () => {",
+                      "    const cookie = pm.response.headers.all()",
+                      "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                      "        .map(h => h.value)",
+                      "        .find(v => v.startsWith('forum.session'));",
+                      "    pm.expect(cookie).to.exist;",
+                      "    pm.expect(cookie.toLowerCase()).to.include('httponly');",
+                      "    pm.expect(cookie.toLowerCase()).to.include('samesite=strict');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "protocolProfileBehavior": {
+                "followRedirects": false
+              }
+            },
+            {
+              "name": "/bff/user signed in",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/user"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"email and future expiry\", () => {",
+                      "    pm.expect(body.email).to.eql(pm.variables.get('userEmail'));",
+                      "    pm.expect(new Date(body.expiresAt).getTime()).to.be.above(Date.now());",
+                      "});",
+                      "pm.test(\"no token in the response\", () => pm.expect(pm.response.text()).to.not.match(/eyJ[\\w-]+\\.[\\w-]+\\./));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout without X-CSRF → 400",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{bffUrl}}/bff/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                      "pm.test(\"problem details\", () => {",
+                      "    const body = pm.response.json();",
+                      "    pm.expect(body.status).to.eql(400);",
+                      "    pm.expect(body.detail).to.include(\"X-CSRF\");",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Logout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/logout"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const logoutUrl = pm.response.json().logoutUrl;",
+                      "pm.test(\"provider end-session URL\", () => {",
+                      "    pm.expect(logoutUrl).to.include('/connect/endsession');",
+                      "    pm.expect(logoutUrl).to.include('id_token_hint=');",
+                      "    pm.expect(logoutUrl).to.include('post_logout_redirect_uri=');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "/bff/user after logout → 401",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-CSRF",
+                    "value": "1"
+                  }
+                ],
+                "url": "{{bffUrl}}/bff/user"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "idToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    }
+  ]
+}
