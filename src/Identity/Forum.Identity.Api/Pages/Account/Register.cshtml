@@ -1,0 +1,27 @@
+@page
+@model Forum.Identity.Api.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create account";
+}
+<h1>Create your Forum account</h1>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="error"></div>
+    <label>
+        Email
+        <input asp-for="Input.Email" type="email" autocomplete="username" required autofocus />
+        <span asp-validation-for="Input.Email" class="field-error"></span>
+    </label>
+    <label>
+        Password (at least 8 characters)
+        <input asp-for="Input.Password" type="password" autocomplete="new-password" required minlength="8" />
+        <span asp-validation-for="Input.Password" class="field-error"></span>
+    </label>
+    <label>
+        Confirm password
+        <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" required />
+        <span asp-validation-for="Input.ConfirmPassword" class="field-error"></span>
+    </label>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <button type="submit">Create account</button>
+</form>
+<p>Already have an account? <a asp-page="Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a></p>

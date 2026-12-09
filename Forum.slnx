@@ -16,7 +16,25 @@
     <File Path="README.md" />
     <File Path="NuGet.config" />
   </Folder>
-  <Folder Name="/src/" />
-  <Folder Name="/src/common/" />
-  <Folder Name="/tests/" />
+  <Folder Name="/src/">
+    <Project Path="src/Forum.AppHost/Forum.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/src/common/">
+    <Project Path="src/common/Forum.ServiceDefaults/Forum.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/src/Frontend/">
+    <Project Path="src/Frontend/Forum.Bff/Forum.Bff.csproj" />
+  </Folder>
+  <Folder Name="/src/Identity/">
+    <Project Path="src/Identity/Forum.Identity.Api/Forum.Identity.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <File Path="tests/.editorconfig" />
+  </Folder>
+  <Folder Name="/tests/Frontend/">
+    <Project Path="tests/Frontend/Forum.Bff.IntegrationTests/Forum.Bff.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Identity/">
+    <Project Path="tests/Identity/Forum.Identity.Api.IntegrationTests/Forum.Identity.Api.IntegrationTests.csproj" />
+  </Folder>
 </Solution>

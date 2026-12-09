@@ -20,15 +20,28 @@ The application is built as .NET microservices and follows these principles:
 ## Repository layout
 
 ```
-src/            application services
-  common/       shared building blocks
-tests/          automated tests
-docs/           documentation
+src/
+  Forum.AppHost/              Aspire AppHost: starts everything below
+  common/
+    Forum.ServiceDefaults/    telemetry, health checks, service discovery
+  Identity/
+    Forum.Identity.Api/       OpenID Connect server (OpenIddict + ASP.NET Core Identity, PostgreSQL)
+  Frontend/
+    Forum.Bff/                backend for frontend: session cookie, sign-in, CSRF check, API proxy (YARP)
+    forum-client/             Angular + PrimeNG single-page app
+tests/                        integration tests (Identity uses Testcontainers PostgreSQL)
+docs/                         architecture diagram and glossary
 ```
+
+### Sign-in
+
+The browser talks only to the BFF and never holds a token. `/bff/login` and `/bff/register` send the browser to the identity server's own pages, using the authorization code flow with PKCE. The BFF swaps the code for tokens and keeps them in the encrypted, HttpOnly `forum.session` cookie (`SameSite=Strict`). That cookie expires with the one-hour access token, because there are no refresh tokens yet. Every `/api/**` and `/bff/**` call must carry `X-CSRF: 1`. Later, the BFF will proxy `/api/**` to the forum services with `Authorization: Bearer <token>`.
 
 ## Prerequisites
 
 - .NET SDK 11.0.100 or a later 11.0.x feature band (pinned in [global.json](global.json))
+- Docker (PostgreSQL for the AppHost and for the Identity tests)
+- Node.js 22+ and npm (Angular client)
 
 ## Getting started
 
@@ -39,7 +52,22 @@ dotnet tool restore
 # build and test
 dotnet build Forum.slnx
 dotnet test Forum.slnx
+
+# Angular unit tests
+cd src/Frontend/forum-client && npm install && npx ng test --watch=false
 ```
+
+## Run it
+
+```bash
+dotnet run --project src/Forum.AppHost
+```
+
+This starts PostgreSQL, Identity (http://localhost:5300), the BFF (http://localhost:5200) and the Angular dev server. Open **http://localhost:4200**. The dev server proxies `/bff`, `/api` and the OpenID Connect callbacks to the BFF.
+
+Demo accounts are seeded in Development and all use the password `forum-demo`: `alice@forum.test`, `bob@forum.test`, `carol@forum.test`, `dave@forum.test`, `erin@forum.test` and `frank@forum.test`. You can also register a new account.
+
+`npm run build` in `src/Frontend/forum-client` writes the production build to `src/Frontend/Forum.Bff/wwwroot`. The BFF serves it from there.
 
 ## Development tools
 

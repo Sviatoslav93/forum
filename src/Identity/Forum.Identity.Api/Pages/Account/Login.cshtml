@@ -1,0 +1,22 @@
+@page
+@model Forum.Identity.Api.Pages.Account.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+<h1>Sign in to the Forum</h1>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="error"></div>
+    <label>
+        Email
+        <input asp-for="Input.Email" type="email" autocomplete="username" required autofocus />
+        <span asp-validation-for="Input.Email" class="field-error"></span>
+    </label>
+    <label>
+        Password
+        <input asp-for="Input.Password" type="password" autocomplete="current-password" required />
+        <span asp-validation-for="Input.Password" class="field-error"></span>
+    </label>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <button type="submit">Sign in</button>
+</form>
+<p>New to the Forum? <a asp-page="Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a></p>

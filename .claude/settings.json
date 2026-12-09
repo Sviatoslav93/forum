@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-cs.sh\" >/dev/null 2>&1 || true",
+            "command": "bash \u0022$CLAUDE_PROJECT_DIR/.claude/hooks/format-cs.sh\u0022 \u003E/dev/null 2\u003E\u00261 || true",
             "timeout": 60,
             "statusMessage": "Formatting C# with CSharpier"
           }
@@ -19,11 +19,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/rename-plans.sh\" >/dev/null 2>&1 || true",
+            "command": "bash \u0022$CLAUDE_PROJECT_DIR/.claude/hooks/rename-plans.sh\u0022 \u003E/dev/null 2\u003E\u00261 || true",
             "timeout": 30
           }
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "aspire-skills": {
+      "source": {
+        "source": "github",
+        "repo": "microsoft/aspire-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "aspire@aspire-skills": true
   }
 }

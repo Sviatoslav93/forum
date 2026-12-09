@@ -1,0 +1,8 @@
+# Test projects only.
+[*.cs]
+# Test names read as sentences: Method_Condition_Result.
+dotnet_diagnostic.CA1707.severity = none
+# xUnit disposes test classes through IAsyncLifetime.DisposeAsync, which the analyzer doesn't see.
+dotnet_diagnostic.CA1001.severity = none
+# xUnit collection definitions are named "...Collection" by convention.
+dotnet_diagnostic.CA1711.severity = none
