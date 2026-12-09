@@ -17,6 +17,10 @@ The application is built as .NET microservices and follows these principles:
 - **Test-Driven Development (TDD)**: behaviour is driven by tests first.
 - **Result pattern**: expected user errors are returned as `Result` values ([Sviatoslav93.FunctionalPrimitives](https://www.nuget.org/packages/Sviatoslav93.FunctionalPrimitives)), not thrown as exceptions.
 
+![Prototype architecture: the Angular SPA talks to the BFF, which proxies to the Identity, Discussions and Moderation services; each service has its own PostgreSQL database, and the services exchange integration events over RabbitMQ](docs/architecture.svg)
+
+The diagram's source is [docs/architecture.excalidraw](docs/architecture.excalidraw); open it in [Excalidraw](https://excalidraw.com) or the VS Code Excalidraw extension. After editing it, export it again to `docs/architecture.svg` (Export image → SVG, with the background on).
+
 ## Repository layout
 
 ```
