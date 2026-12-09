@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\common\Forum.Testing\Forum.Testing.csproj" />
-    <ProjectReference Include="..\..\..\src\Discussions\Forum.Discussions.Api\Forum.Discussions.Api.csproj" />
+    <ProjectReference Include="..\common\Forum.Testing\Forum.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Forum.Discussions.Api\Forum.Discussions.Api.csproj" />
   </ItemGroup>
 </Project>

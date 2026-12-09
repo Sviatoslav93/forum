@@ -23,7 +23,7 @@ var bffClientSecret = builder.AddParameter(
 // login/register pages and token signing. Its port is pinned (5300, in its launchSettings.json)
 // because the token issuer (http://localhost:5300/) must look the same to the browser and the BFF.
 var identity = builder
-    .AddDotnetProject("identity", "../Identity/Forum.Identity.Api/Forum.Identity.Api.csproj")
+    .AddDotnetProject("identity", "../Forum.Identity.Api/Forum.Identity.Api.csproj")
     .WithReference(identityDb)
     .WaitFor(identityDb)
     .WithReference(messaging)
@@ -33,7 +33,7 @@ var identity = builder
 // Discussions: posts. Accepts the identity server's access tokens (audience forum-api) and keeps its own
 // copy of blocked users. Port 5400 (launchSettings.json). The browser reaches it through the BFF (/api/posts).
 var discussions = builder
-    .AddDotnetProject("discussions", "../Discussions/Forum.Discussions.Api/Forum.Discussions.Api.csproj")
+    .AddDotnetProject("discussions", "../Forum.Discussions.Api/Forum.Discussions.Api.csproj")
     .WithReference(discussionsDb)
     .WaitFor(discussionsDb)
     .WithReference(messaging)
@@ -47,7 +47,7 @@ var discussions = builder
 // (UserBlocked), and publishes UserReportThresholdReached when enough users report someone. Port 5500
 // (launchSettings.json). The browser reaches it through the BFF (/api/reports).
 var moderation = builder
-    .AddDotnetProject("moderation", "../Moderation/Forum.Moderation.Api/Forum.Moderation.Api.csproj")
+    .AddDotnetProject("moderation", "../Forum.Moderation.Api/Forum.Moderation.Api.csproj")
     .WithReference(moderationDb)
     .WaitFor(moderationDb)
     .WithReference(messaging)
