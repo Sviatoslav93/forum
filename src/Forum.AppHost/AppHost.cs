@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 var builder = DistributedApplication.CreateBuilder(args);
 
 // One PostgreSQL server for local dev; each service owns its own database on it and never reads
@@ -10,6 +12,24 @@ var moderationDb = postgres.AddDatabase("moderation-db", databaseName: "moderati
 // The message broker for integration events. Each service publishes from its own outbox and consumes
 // from its own queue (see Forum.BuildingBlocks.Messaging); the management UI shows the queues.
 var messaging = builder.AddRabbitMQ("messaging").WithManagementPlugin().WithDataVolume();
+
+// AI assessment of reports: a local language model in an Ollama container. The first run downloads the model
+// (~4.7 GB) into the volume. Moderation waits for it, then has it judge every reported post against the forum
+// rules. Settings (command line, e.g. `-- Ollama:Gpu=false`, or environment, e.g. Ollama__Gpu=false):
+// - Ollama:Gpu (default true) runs the container on the GPU (--gpus all, needs the NVIDIA container runtime);
+//   false runs it on the CPU, where an assessment takes tens of seconds.
+// - Moderation:Assessment (default true); false runs without the model: reports then count at once.
+IResourceBuilder<OllamaModelResource>? assessor = null;
+if (builder.Configuration.GetValue("Moderation:Assessment", true))
+{
+    var ollama = builder.AddOllama("ollama").WithDataVolume();
+    if (builder.Configuration.GetValue("Ollama:Gpu", true))
+    {
+        ollama.WithGPUSupport();
+    }
+
+    assessor = ollama.AddModel("assessor", "qwen2.5:7b");
+}
 
 // The BFF's client secret at the identity provider: generated once, kept in user secrets.
 var bffClientSecret = builder.AddParameter(
@@ -55,6 +75,10 @@ var moderation = builder
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
     .WaitFor(identity)
     .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
+if (assessor is not null)
+{
+    moderation.WithReference(assessor).WaitFor(assessor).WithEnvironment("Moderation__Assessment__Enabled", "true");
+}
 
 // Backend-for-frontend: owns the session cookie, signs users in through Identity and proxies
 // /api/posts to Discussions and /api/reports to Moderation with the user's access token.

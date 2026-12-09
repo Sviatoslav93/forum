@@ -8,13 +8,20 @@ namespace Forum.Moderation.Api.Domain.Reports;
 /// </summary>
 public sealed class Report : Entity<ReportId>
 {
-    internal Report(ReportId id, UserId reporterId, PostId postId, Reason reason, DateTimeOffset filedAt)
+    internal Report(
+        ReportId id,
+        UserId reporterId,
+        PostId postId,
+        Reason reason,
+        ReportStatus status,
+        DateTimeOffset filedAt
+    )
         : base(id)
     {
         ReporterId = reporterId;
         PostId = postId;
         Reason = reason;
-        Status = ReportStatus.Valid;
+        Status = status;
         FiledAt = filedAt;
     }
 
@@ -31,4 +38,20 @@ public sealed class Report : Entity<ReportId>
     public ReportStatus Status { get; private set; }
 
     public DateTimeOffset FiledAt { get; private set; }
+
+    /// <summary>The verdict that made the report valid or rejected; null while pending or without assessment.</summary>
+    public Assessment? Assessment { get; private set; }
+
+    /// <summary>Applies the verdict to a pending report. Returns false, changing nothing, if it isn't pending.</summary>
+    internal bool Assess(Assessment assessment)
+    {
+        if (Status != ReportStatus.Pending)
+        {
+            return false;
+        }
+
+        Assessment = assessment;
+        Status = assessment.Violates ? ReportStatus.Valid : ReportStatus.Rejected;
+        return true;
+    }
 }

@@ -154,6 +154,37 @@
   },
   "components": {
     "schemas": {
+      "AssessmentView": {
+        "required": [
+          "violates",
+          "ruleId",
+          "rationale",
+          "rulesVersion",
+          "assessedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "violates": {
+            "type": "boolean"
+          },
+          "ruleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "rulesVersion": {
+            "type": "string"
+          },
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "FileReportRequest": {
         "required": [
           "postId",
@@ -237,6 +268,7 @@
         "required": [
           "userId",
           "validReporterCount",
+          "pendingCount",
           "blockThreshold",
           "thresholdReachedAt",
           "reports"
@@ -248,6 +280,14 @@
             "format": "uuid"
           },
           "validReporterCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pendingCount": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -285,7 +325,8 @@
           "category",
           "text",
           "status",
-          "filedAt"
+          "filedAt",
+          "assessment"
         ],
         "type": "object",
         "properties": {
@@ -309,6 +350,16 @@
           "filedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "assessment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssessmentView"
+              }
+            ]
           }
         }
       }

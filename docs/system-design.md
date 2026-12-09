@@ -233,7 +233,7 @@ Five accounts can block anyone. The target design limits this:
 | Duplicate rule and exact threshold | Yes: aggregate invariant, unique index, optimistic concurrency, tested | Same |
 | Block | Permanent Identity lockout; Discussions and Moderation deny the user on `UserBlocked` | + suspension with end date, unblock, appeals, gateway deny list, short tokens with revocable refresh tokens |
 | Evidence | `PostSnapshot` from `PostCreated` | + snapshot versions on edit and delete |
-| AI assessment | Not implemented; `ReportStatus.Pending`/`Rejected` reserved for it | Async LLM assessment with human fallback (6.7) |
+| AI assessment | Inside Moderation: a local Ollama model (`qwen2.5:7b`) judges each pending report via its own `ReportFiled` event ([forum-rules.md](forum-rules.md)); no human fallback | Its own service; async LLM assessment with human fallback (6.7) |
 | Customer support | `GET /api/reports/users/{userId}` for any signed-in user | Support console with roles, cases and overrides |
 | Abuse controls | None | Section 7 |
 | Messaging | Own outbox, relay, inbox, DLQ on RabbitMQ | Same pattern; consider Kafka for replay and per-key ordering |

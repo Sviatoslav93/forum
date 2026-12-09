@@ -31,7 +31,9 @@ public sealed class ReportedUserTests
         report.Status.ShouldBe(ReportStatus.Valid);
         report.FiledAt.ShouldBe(Now);
         frank.ValidReporterCount.ShouldBe(1);
-        frank.DomainEvents.ShouldHaveSingleItem().ShouldBe(new ReportFiled(filed.Value, alice, _frank, post.PostId));
+        frank
+            .DomainEvents.ShouldHaveSingleItem()
+            .ShouldBe(new ReportFiled(filed.Value, alice, _frank, post.PostId, ReportStatus.Valid));
     }
 
     [Fact]

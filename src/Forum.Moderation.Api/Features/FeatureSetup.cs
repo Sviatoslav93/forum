@@ -3,11 +3,14 @@ using Forum.BuildingBlocks.Messaging;
 using Forum.Contracts.Discussions;
 using Forum.Contracts.Identity;
 using Forum.Moderation.Api.Domain.Reports;
+using Forum.Moderation.Api.Features.AssessReport;
 using Forum.Moderation.Api.Features.FileReport;
 using Forum.Moderation.Api.Features.GetReportedUser;
 using Forum.Moderation.Api.Features.OnPostCreated;
 using Forum.Moderation.Api.Features.OnUserBlocked;
+using Forum.Moderation.Api.Infrastructure.Assessors;
 using Forum.Moderation.Api.Infrastructure.Persistence;
+using ReportFiled = Forum.Contracts.Moderation.ReportFiled;
 
 namespace Forum.Moderation.Api.Features;
 
@@ -19,9 +22,12 @@ public static class FeatureSetup
         ArgumentNullException.ThrowIfNull(builder);
 
         // Moderation:BlockThreshold, checked at startup: a bad value stops the service instead of blocking
-        // the wrong users.
+        // the wrong users. Moderation:Assessment:Enabled turns on AI assessment: a report then waits as pending
+        // until a language model judges the cited post against the forum rules. The AppHost turns it on when it
+        // runs the model; without it (tests, CI) every report is valid at once.
         var threshold = builder.Configuration.GetValue("Moderation:BlockThreshold", 5);
-        var policy = ReportingPolicy.Create(threshold);
+        var assessReports = builder.Configuration.GetValue("Moderation:Assessment:Enabled", false);
+        var policy = ReportingPolicy.Create(threshold, assessReports);
         builder.Services.AddSingleton(
             policy.IsSuccess ? policy.Value : throw new InvalidOperationException(policy.Errors[0].Message)
         );
@@ -29,12 +35,18 @@ public static class FeatureSetup
         builder.Services.AddScoped<ICommandHandler<FileReportCommand, ReportId>, FileReportHandler>();
         builder.Services.AddScoped<IQueryHandler<GetReportedUserQuery, ReportedUserView>, GetReportedUserHandler>();
 
-        // Publishes UserReportThresholdReached from the outbox; consumes PostCreated and UserBlocked from
-        // the queue "moderation".
-        builder
+        // Publishes UserReportThresholdReached (and ReportFiled, with assessment on) from the outbox; consumes
+        // PostCreated and UserBlocked (and its own ReportFiled, with assessment on) from the queue "moderation".
+        var messaging = builder
             .AddMessaging<ModerationDbContext>("moderation")
             .Consume<PostCreated, PostCreatedConsumer>()
             .Consume<UserBlocked, UserBlockedConsumer>();
+        if (assessReports)
+        {
+            builder.AddReportAssessor();
+            messaging.Consume<ReportFiled, ReportFiledConsumer>();
+        }
+
         return builder;
     }
 

@@ -31,6 +31,7 @@ public sealed class GetReportedUserHandler(ModerationDbContext db, ReportingPoli
         return new ReportedUserView(
             reportedUser.Id.Value,
             reportedUser.ValidReporterCount,
+            reportedUser.Reports.Count(r => r.Status == ReportStatus.Pending),
             policy.BlockThreshold,
             reportedUser.ThresholdReachedAt,
             [
@@ -42,7 +43,10 @@ public sealed class GetReportedUserHandler(ModerationDbContext db, ReportingPoli
                         r.Reason.Category.ToString(),
                         r.Reason.Text,
                         r.Status.ToString(),
-                        r.FiledAt
+                        r.FiledAt,
+                        r.Assessment is { } a
+                            ? new AssessmentView(a.Violates, a.RuleId, a.Rationale, a.RulesVersion, a.AssessedAt)
+                            : null
                     )),
             ]
         );

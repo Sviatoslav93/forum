@@ -63,7 +63,7 @@ These are the only terms all contexts agree on. The shared kernel (`Forum.Contra
 
 ## 4. Moderation context (trust and safety)
 
-This is the core of the task. Read it carefully: most terms here have exact rules. Implemented in `Forum.Moderation.Api`. `ReportStatus.Pending` and `Rejected`, and recording assessments, wait for the optional AI assessment (§5).
+This is the core of the task. Read it carefully: most terms here have exact rules. Implemented in `Forum.Moderation.Api`. `ReportStatus.Pending` and `Rejected`, and recording assessments, are used when AI assessment is on (§5).
 
 ### 4.1 People
 
@@ -117,14 +117,16 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 
 ## 5. Content Assessment context (optional AI moderation)
 
+Implemented inside Moderation (`Domain/Reports`, `Features/AssessReport`, `Infrastructure/Assessors`); the target design gives it its own service. Rules, prompt and demo: [forum-rules.md](forum-rules.md).
+
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
-| **Forum rule** | `ForumRule { Id, Text }` | A numbered rule of conduct. Draft set v1: `R1` no harassment or personal attacks, `R2` no hate speech, `R3` no spam or advertising, `R4` no sharing of personal data, `R5` no explicit sexual or violent content. | "policy" (clashes with reporting policy) |
-| **Rule set** | `RulesVersion` | The versioned list of forum rules an assessment was made against. | |
+| **Forum rule** | `ForumRule(Id, Title, Description)`, the set in `ForumRules` | A numbered rule of conduct. Draft set v1: `R1` no harassment or personal attacks, `R2` no hate speech, `R3` no spam or advertising, `R4` no sharing of personal data, `R5` no explicit sexual or violent content. | "policy" (clashes with reporting policy) |
+| **Rule set** | `ForumRules.Version`, `Assessment.RulesVersion` | The versioned list of forum rules an assessment was made against. | |
 | **Assessment** | `Assessment` (value object) | The verdict for one report: whether the post *violates* a rule, which rule, a short rationale, and the rule set version. | "review", "moderation result", "score" |
 | **Violates** | `Assessment.Violates` | True if the evidence breaks at least one forum rule. This makes the report valid. | "is toxic", "flagged" |
 | **Rationale** | `Assessment.Rationale` | A short, human-readable explanation of the verdict, kept for support and audit. | "reasoning", "explanation" |
-| **Assessor** | `IReportAssessor` | Anything that produces assessments: the LLM adapter, a fake in tests, or a human moderator in the target design. | "AI", "classifier", "judge" |
+| **Assessor** | `IReportAssessor` | Anything that produces assessments: `LanguageModelReportAssessor` (a local Ollama model through `IChatClient`), a fake in tests, or a human moderator in the target design. | "AI", "classifier", "judge" |
 
 ---
 

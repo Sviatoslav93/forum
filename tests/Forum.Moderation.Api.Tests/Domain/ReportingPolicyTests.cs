@@ -16,4 +16,12 @@ public sealed class ReportingPolicyTests
     [InlineData(-1)]
     public void Create_ThresholdBelowOne_FailsWithValidation(int threshold) =>
         ReportingPolicy.Create(threshold).Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+
+    [Fact]
+    public void Create_WithoutAssessment_CountsReportsAtOnce() =>
+        ReportingPolicy.Create(5).Value.AssessReports.ShouldBeFalse();
+
+    [Fact]
+    public void Create_WithAssessment_WaitsForTheAssessment() =>
+        ReportingPolicy.Create(5, assessReports: true).Value.AssessReports.ShouldBeTrue();
 }

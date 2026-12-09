@@ -79,6 +79,22 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         );
 
         builder.Property(r => r.Status).HasColumnName("status").HasConversion<string>().HasMaxLength(20);
+
+        // Null while the report is pending, or when assessment is off.
+        builder.ComplexProperty(
+            r => r.Assessment,
+            assessment =>
+            {
+                assessment.Property(x => x.Violates).HasColumnName("assessment_violates");
+                assessment.Property(x => x.RuleId).HasColumnName("assessment_rule_id").HasMaxLength(10);
+                assessment
+                    .Property(x => x.Rationale)
+                    .HasColumnName("assessment_rationale")
+                    .HasMaxLength(Assessment.MaxRationaleLength);
+                assessment.Property(x => x.RulesVersion).HasColumnName("assessment_rules_version").HasMaxLength(20);
+                assessment.Property(x => x.AssessedAt).HasColumnName("assessed_at");
+            }
+        );
         builder.Property(r => r.FiledAt).HasColumnName("filed_at");
 
         // The rule "one report per reporter and reported user", once more in the database: whatever the
