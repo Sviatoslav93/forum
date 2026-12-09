@@ -1,4 +1,5 @@
 using System.Reflection;
+using Forum.BuildingBlocks.Messaging;
 using Forum.Discussions.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.OpenApi;
@@ -27,6 +28,7 @@ public static class OpenApiSetup
                 new Dictionary<string, string?>
                 {
                     [$"ConnectionStrings:{DbSetup.ConnectionStringName}"] = "Host=build-time-placeholder",
+                    [$"ConnectionStrings:{MessagingSetup.ConnectionStringName}"] = "amqp://build-time-placeholder",
                     ["Auth:Authority"] = "http://build-time-placeholder/",
                 }
             );

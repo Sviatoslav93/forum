@@ -1,7 +1,8 @@
 using Forum.BuildingBlocks.Domain;
+using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Contracts;
 
-namespace Forum.Discussions.Api.Infrastructure.Outbox;
+namespace Forum.Discussions.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Which domain events leave Discussions, and in what shape. Domain events not listed stay inside the
@@ -10,9 +11,9 @@ namespace Forum.Discussions.Api.Infrastructure.Outbox;
 /// <remarks>
 /// The domain event and the contract are both called <c>PostCreated</c>, so they are written out in full.
 /// </remarks>
-internal static class IntegrationEvents
+internal sealed class DiscussionsIntegrationEvents : IIntegrationEventMapper
 {
-    public static IIntegrationEvent? From(IDomainEvent domainEvent) =>
+    public IIntegrationEvent? From(IDomainEvent domainEvent) =>
         domainEvent switch
         {
             Domain.Posts.PostCreated e => new Contracts.Discussions.PostCreated(

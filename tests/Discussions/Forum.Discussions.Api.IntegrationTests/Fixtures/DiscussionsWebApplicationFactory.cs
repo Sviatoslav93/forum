@@ -1,7 +1,8 @@
 using System.Net.Http.Headers;
-using Forum.BuildingBlocks.Application;
+using Forum.BuildingBlocks.Messaging;
+using Forum.BuildingBlocks.Messaging.Consumers;
+using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Contracts;
-using Forum.Discussions.Api.Infrastructure.Outbox;
 using Forum.Discussions.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -32,16 +33,20 @@ public sealed class DiscussionsWebApplicationFactory : WebApplicationFactory<Pro
         builder.UseEnvironment("Development");
         builder.UseSetting($"ConnectionStrings:{DbSetup.ConnectionStringName}", _connectionString);
         builder.UseSetting("Auth:Authority", TestTokens.Issuer);
+        // Never connected to: the relay and the consumer host are taken out below.
+        builder.UseSetting($"ConnectionStrings:{MessagingSetup.ConnectionStringName}", "amqp://localhost");
 
         builder.ConfigureTestServices(services =>
+        {
+            services.RemoveMessagingHostedServices();
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 // Validate against the test key; never fetch the authority's metadata.
                 options.ConfigurationManager = null;
                 options.TokenValidationParameters.ValidIssuer = TestTokens.Issuer;
                 options.TokenValidationParameters.IssuerSigningKey = TestTokens.SigningKey;
-            })
-        );
+            });
+        });
     }
 
     /// <summary>A client that calls the API as this user.</summary>
@@ -55,14 +60,17 @@ public sealed class DiscussionsWebApplicationFactory : WebApplicationFactory<Pro
         return client;
     }
 
-    /// <summary>Delivers an integration event the way the broker will: to its consumer, in a fresh scope.</summary>
+    /// <summary>
+    /// Delivers an integration event the way the consumer host does: through the dispatcher and its inbox,
+    /// in a fresh scope.
+    /// </summary>
     public async Task DeliverAsync<TEvent>(TEvent integrationEvent)
         where TEvent : IIntegrationEvent
     {
         await using var scope = Services.CreateAsyncScope();
         var result = await scope
-            .ServiceProvider.GetRequiredService<IIntegrationEventConsumer<TEvent>>()
-            .HandleAsync(integrationEvent, CancellationToken.None);
+            .ServiceProvider.GetRequiredService<IntegrationEventDispatcher<DiscussionsDbContext>>()
+            .DispatchAsync(integrationEvent, CancellationToken.None);
         result.IsSuccess.ShouldBeTrue();
     }
 

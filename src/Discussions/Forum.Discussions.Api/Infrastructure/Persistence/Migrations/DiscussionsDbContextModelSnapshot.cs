@@ -16,7 +16,7 @@ partial class DiscussionsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209110303_InitialCreate";
+    public override string LastMigrationId => "20261209142521_AddInbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,38 +27,27 @@ partial class DiscussionsDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-        modelBuilder.Entity("Forum.Discussions.Api.Domain.Posts.Post", b =>
+        modelBuilder.Entity("Forum.BuildingBlocks.Messaging.Inbox.InboxMessage", b =>
             {
-                b.Property<Guid>("Id")
+                b.Property<Guid>("MessageId")
                     .HasColumnType("uuid")
-                    .HasColumnName("id");
+                    .HasColumnName("message_id");
 
-                b.Property<Guid>("AuthorId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("author_id");
+                b.Property<string>("Consumer")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("consumer");
 
-                b.Property<string>("AuthorName")
-                    .IsRequired()
-                    .HasMaxLength(256)
-                    .HasColumnType("character varying(256)")
-                    .HasColumnName("author_name");
-
-                b.Property<string>("Content")
-                    .IsRequired()
-                    .HasMaxLength(5000)
-                    .HasColumnType("character varying(5000)")
-                    .HasColumnName("content");
-
-                b.Property<DateTimeOffset>("CreatedAt")
+                b.Property<DateTimeOffset>("ProcessedAt")
                     .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
+                    .HasColumnName("processed_at");
 
-                b.HasKey("Id");
+                b.HasKey("MessageId", "Consumer");
 
-                b.ToTable("posts");
+                b.ToTable("inbox_messages");
             });
 
-        modelBuilder.Entity("Forum.Discussions.Api.Infrastructure.Outbox.OutboxMessage", b =>
+        modelBuilder.Entity("Forum.BuildingBlocks.Messaging.Outbox.OutboxMessage", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
@@ -89,6 +78,37 @@ partial class DiscussionsDbContextModelSnapshot : ModelSnapshot
                     .HasFilter("processed_at IS NULL");
 
                 b.ToTable("outbox_messages");
+            });
+
+        modelBuilder.Entity("Forum.Discussions.Api.Domain.Posts.Post", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("AuthorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("author_id");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("author_name");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasMaxLength(5000)
+                    .HasColumnType("character varying(5000)")
+                    .HasColumnName("content");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("Id");
+
+                b.ToTable("posts");
             });
 
         modelBuilder.Entity("Forum.Discussions.Api.Infrastructure.Persistence.BlockedAuthor", b =>

@@ -6,6 +6,10 @@ var postgres = builder.AddPostgres("postgres").WithDataVolume();
 var identityDb = postgres.AddDatabase("identity-db", databaseName: "identity");
 var discussionsDb = postgres.AddDatabase("discussions-db", databaseName: "discussions");
 
+// The message broker for integration events. Each service publishes from its own outbox and consumes
+// from its own queue (see Forum.BuildingBlocks.Messaging); the management UI shows the queues.
+var messaging = builder.AddRabbitMQ("messaging").WithManagementPlugin().WithDataVolume();
+
 // The BFF's client secret at the identity provider: generated once, kept in user secrets.
 var bffClientSecret = builder.AddParameter(
     "bff-client-secret",
@@ -29,6 +33,8 @@ var discussions = builder
     .AddDotnetProject("discussions", "../Discussions/Forum.Discussions.Api/Forum.Discussions.Api.csproj")
     .WithReference(discussionsDb)
     .WaitFor(discussionsDb)
+    .WithReference(messaging)
+    .WaitFor(messaging)
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
     .WaitFor(identity)
     // The Scalar API reference (Development only), linked from the dashboard.

@@ -1,10 +1,11 @@
+using Forum.BuildingBlocks.Messaging;
+using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Discussions.Api.Domain.Posts;
-using Forum.Discussions.Api.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Forum.Discussions.Api.Infrastructure.Persistence;
 
-// Posts, the local copy of blocked authors, and the outbox of integration events waiting to be published.
+// Posts, the local copy of blocked authors, and the outbox and inbox of integration events.
 // Tables and columns are snake_case: the post list is read with plain SQL.
 public sealed class DiscussionsDbContext(DbContextOptions<DiscussionsDbContext> options) : DbContext(options)
 {
@@ -15,5 +16,5 @@ public sealed class DiscussionsDbContext(DbContextOptions<DiscussionsDbContext> 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(DiscussionsDbContext).Assembly);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(DiscussionsDbContext).Assembly).ApplyMessaging();
 }

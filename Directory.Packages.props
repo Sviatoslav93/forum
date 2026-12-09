@@ -9,6 +9,7 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.1" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
+    <PackageVersion Include="Aspire.Hosting.RabbitMQ" Version="17.0.1" />
 
     <!-- Forum.ServiceDefaults -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
@@ -38,6 +39,7 @@
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
 
     <!-- Building blocks -->
+    <PackageVersion Include="Aspire.RabbitMQ.Client" Version="17.0.1" />
     <PackageVersion Include="Sviatoslav93.FunctionalPrimitives" Version="1.0.1" />
 
     <!-- Tests -->
@@ -46,6 +48,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.RabbitMq" Version="4.17.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>

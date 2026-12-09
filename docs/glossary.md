@@ -138,9 +138,13 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **Integration event** | A fact published to other contexts through the broker, such as `UserReportThresholdReached`. Defined in `Forum.Contracts`. | Domain event |
 | **Command** | A request to change state, such as `FileReport`. It may fail, and failure comes back as a `Result` error. | Event |
 | **Query** | A request to read state, such as `GetReportsForUser`. Never changes state. | |
-| **Outbox** | A table (`outbox_messages`) where integration events are saved in the same transaction as the state change. An `OutboxInterceptor` turns the aggregates' domain events into outbox messages on `SaveChanges`. A relay then publishes them (not built yet). | |
+| **Outbox** | A table (`outbox_messages`) where integration events are saved in the same transaction as the state change. An `OutboxInterceptor` turns the aggregates' domain events into outbox messages on `SaveChanges`. The `OutboxRelay` then publishes them. | |
+| **Relay** | `OutboxRelay<TDbContext>`: the background service that publishes unpublished outbox messages to the broker, with publisher confirms, and marks them processed. A message that no queue is bound for stays in the outbox. | |
+| **Exchange** | `forum.events`: the RabbitMQ topic exchange every integration event is published to. The routing key is the contract's type name, such as `PostCreated`. | |
+| **Queue** | One durable queue per service, named after it (`discussions`, `moderation`, `identity`), bound to the events that service consumes. | |
+| **Dead-letter queue** | `<service>.dlq`: where a message goes when its consumer returns a failed `Result`, or throws on all 3 attempts. Someone must look at it; nothing retries it. | "error queue" |
 | **Consumer** | `IIntegrationEventConsumer<TEvent>`: the code that reacts to one integration event from another context, such as `UserBlockedConsumer`. Must be idempotent, because events can be delivered more than once. | Command handler |
-| **Inbox** | A record of processed message IDs, used to skip redelivered messages. | |
+| **Inbox** | `inbox_messages`: one row per event ID and consumer, written in the consumer's transaction by `IntegrationEventDispatcher`, used to skip redelivered messages. | |
 | **Message ID** | The unique ID of one delivered integration event, used for idempotency. | `PostId` (a forum post is a "post", never a "message") |
 | **Read model** | A local, query-only copy of data, fed by events, such as `BlockedUsers` or `PostSnapshots`. | Aggregate |
 | **Client** | The Angular single-page app in the browser. It talks only to the BFF, never to the services directly. | The user (a person) |
