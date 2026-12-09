@@ -31,6 +31,9 @@
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="11.0.1" />
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
 
+    <!-- Building blocks -->
+    <PackageVersion Include="Sviatoslav93.FunctionalPrimitives" Version="1.0.1" />
+
     <!-- Tests -->
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Sviatoslav93.FunctionalPrimitives" />
+  </ItemGroup>
+</Project>
