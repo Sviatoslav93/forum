@@ -1,5 +1,4 @@
 {
-  "plansDirectory": "plans",
   "hooks": {
     "PostToolUse": [
       {
@@ -7,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \u0022$CLAUDE_PROJECT_DIR/.claude/hooks/format-cs.sh\u0022 \u003E/dev/null 2\u003E\u00261 || true",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-cs.sh\" >/dev/null 2>&1 || true",
             "timeout": 60,
             "statusMessage": "Formatting C# with CSharpier"
           }
@@ -19,12 +18,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \u0022$CLAUDE_PROJECT_DIR/.claude/hooks/rename-plans.sh\u0022 \u003E/dev/null 2\u003E\u00261 || true",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/rename-plans.sh\" >/dev/null 2>&1 || true",
             "timeout": 30
           }
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "aspire@aspire-skills": true,
+    "csharp-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "aspire-skills": {
@@ -34,7 +40,5 @@
       }
     }
   },
-  "enabledPlugins": {
-    "aspire@aspire-skills": true
-  }
+  "plansDirectory": "plans"
 }
