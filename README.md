@@ -19,6 +19,8 @@ The application is built as .NET microservices and follows these principles:
 
 ![Prototype architecture: the Angular SPA talks to the BFF, which proxies to the Identity, Discussions and Moderation services; each service has its own PostgreSQL database, and the services exchange integration events over RabbitMQ](docs/architecture.svg)
 
+This diagram shows the prototype. The full design, with the services the prototype leaves out, the main flows and the trade-offs, is in [docs/system-design.md](docs/system-design.md).
+
 The diagram's source is [docs/architecture.excalidraw](docs/architecture.excalidraw); open it in [Excalidraw](https://excalidraw.com) or the VS Code Excalidraw extension. After editing it, export it again to `docs/architecture.svg` (Export image → SVG, with the background on).
 
 ## Repository layout
@@ -42,7 +44,8 @@ src/
     forum-client/             Angular + PrimeNG single-page app
 tests/                        unit tests, and integration tests on Testcontainers PostgreSQL and RabbitMQ;
                               tests/common/Forum.Testing holds the fixtures they share
-docs/                         architecture diagram, glossary, and how the AI agent was used (ai-workflow.md)
+docs/                         system design (system-design.md), architecture diagram, glossary,
+                              and how the AI agent was used (ai-workflow.md)
 ```
 
 ### Integration events
