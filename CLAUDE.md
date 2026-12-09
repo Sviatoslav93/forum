@@ -8,7 +8,7 @@ A .NET microservices forum where logged-in users post messages. Customer support
 
 The full task statement is in [plans/main-task.pdf](plans/main-task.pdf). Read it before designing or implementing features.
 
-The repository is at the scaffolding stage: `src/`, `src/common/` and `tests/` exist as solution folders in `Forum.slnx`, but they contain no projects yet.
+Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has `Entity`, `AggregateRoot`, `IDomainEvent` and strongly typed IDs; its README gives the value-object convention (records, no base class). `Forum.BuildingBlocks.Application` has the CQRS command and query handler interfaces, which return `Result<T>`. `Forum.Contracts` has `IIntegrationEvent`.
 
 ## Rules
 

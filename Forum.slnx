@@ -20,6 +20,9 @@
     <Project Path="src/Forum.AppHost/Forum.AppHost.csproj" />
   </Folder>
   <Folder Name="/src/common/">
+    <Project Path="src/common/Forum.BuildingBlocks.Application/Forum.BuildingBlocks.Application.csproj" />
+    <Project Path="src/common/Forum.BuildingBlocks.Domain/Forum.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/common/Forum.Contracts/Forum.Contracts.csproj" />
     <Project Path="src/common/Forum.ServiceDefaults/Forum.ServiceDefaults.csproj" />
   </Folder>
   <Folder Name="/src/Frontend/">
@@ -30,6 +33,9 @@
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/.editorconfig" />
+  </Folder>
+  <Folder Name="/tests/common/">
+    <Project Path="tests/common/Forum.BuildingBlocks.Domain.Tests/Forum.BuildingBlocks.Domain.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Frontend/">
     <Project Path="tests/Frontend/Forum.Bff.IntegrationTests/Forum.Bff.IntegrationTests.csproj" />

@@ -142,6 +142,10 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **BFF** (backend for frontend) | `Forum.Bff`: an ASP.NET Core host with YARP. It serves the Angular build, owns login and logout, keeps the JWT in the session, and proxies `/api/**` to the services with `Authorization: Bearer`. In the prototype it is also the API gateway. | API gateway (shared by all clients; in the target design it sits behind one BFF per client) |
 | **Session** | `forum.session`: an encrypted HttpOnly cookie (`SameSite=Strict`) issued by the BFF. It holds the user's JWT on the server side of the browser boundary, and expires with it. The identity server keeps its own sign-in cookie, `forum.identity`. | Token (the JWT inside it) |
 | **CSRF header** | `X-CSRF: 1`, which the BFF requires on every `/api/**` and `/bff/**` call (except the `/bff/login` and `/bff/register` navigations) so that other sites cannot use the session cookie. | |
+| **Entity** | `Entity<TId>` (`Forum.BuildingBlocks.Domain`): an object with identity. Two entities are equal when their type and ID match. | Value object |
+| **Aggregate root** | `AggregateRoot<TId>`: the entity that guards an aggregate's rules and raises its domain events with `Raise(...)`. | |
+| **Value object** | An immutable `record` with no identity, built by a `Create(...)` that returns a `Result`. There is no base class. | Entity |
+| **Strongly typed ID** | A `readonly record struct` that wraps a `Guid` and implements `IStronglyTypedId<TSelf>`, such as `ReportId`. | A raw `Guid` |
 | **Result error kinds** | `Validation` → 400, `NotFound` → 404, `Forbidden` → 403, `Conflict` → 409. | Exceptions (not used for expected failures) |
 
 ---
