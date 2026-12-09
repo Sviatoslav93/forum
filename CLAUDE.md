@@ -8,7 +8,7 @@ A .NET microservices forum where logged-in users post messages. Customer support
 
 The full task statement is in [plans/main-task.pdf](plans/main-task.pdf). Read it before designing or implementing features.
 
-Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has `Entity`, `AggregateRoot`, `IDomainEvent` and strongly typed IDs; its README gives the value-object convention (records, no base class). `Forum.BuildingBlocks.Application` has the CQRS command and query handler interfaces, which return `Result<T>`. `Forum.Contracts` has `IIntegrationEvent`.
+Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has `Entity`, `AggregateRoot`, `IDomainEvent` and strongly typed IDs; its README gives the value-object convention (records, no base class). `Forum.BuildingBlocks.Application` has the CQRS command and query handler interfaces, which return `Result<T>`, and `IIntegrationEventConsumer<T>`. `Forum.Contracts` has `IIntegrationEvent` and the integration events, one folder per publishing context. Error kinds (`ValidationError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, ...) come from `FunctionalPrimitives.Errors`.
 
 ## Rules
 
@@ -27,6 +27,8 @@ dotnet csharpier format .                # format (printWidth 120, see .csharpie
 dotnet csharpier check .                 # verify formatting
 dotnet ef migrations add <Name> --project <proj>
 ```
+
+Building `Forum.Discussions.Api` regenerates its `openapi.json`. Commit it with any endpoint change; CI fails if it is out of date.
 
 ## Build constraints
 

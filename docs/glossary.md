@@ -14,12 +14,12 @@ How to use it:
 
 ## 1. Shared terms (all contexts)
 
-These are the only terms all contexts agree on. They belong to the shared kernel (`Forum.Contracts`).
+These are the only terms all contexts agree on. The shared kernel (`Forum.Contracts`) holds the integration events. IDs cross context borders as plain `Guid`s; inside, each context wraps them in its own strongly typed ID (for example Discussions' `UserId` and `PostId`).
 
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
-| **User ID** | `UserId` | The identity of a person, issued by Identity. Every context refers to people only by this ID. | `AccountId`, `MemberId` |
-| **Post ID** | `PostId` | The identity of a post, issued by Discussions. | `MessageId` (that is a messaging term, see §6) |
+| **User ID** | `UserId` (per context); `Guid` in contracts | The identity of a person, issued by Identity. Every context refers to people only by this ID. | `AccountId`, `MemberId` |
+| **Post ID** | `PostId` (Discussions); `Guid` in contracts | The identity of a post, issued by Discussions. | `MessageId` (that is a messaging term, see §6) |
 | **Integration event** | `record ... : IIntegrationEvent` | A fact one context publishes for others, named in the past tense. It is part of the published language. | "message" (too generic), "command" |
 | **Blocked** | `UserBlocked` (event) | The fact that Identity has blocked a user. Each context reacts to it in its own way. | "banned", "disabled", "deactivated" |
 
@@ -49,10 +49,14 @@ These are the only terms all contexts agree on. They belong to the shared kernel
 |------|------|---------|-------|
 | **Post** | `Post` (aggregate) | A message an author publishes on the forum. | "message" (clashes with messaging), "comment" |
 | **Author** | `Post.AuthorId` | The user who wrote a post. Here it is only a `UserId`. Discussions does not model accounts. | "owner", "poster", "creator" |
-| **Post content** | `PostContent` (value object) | The text of a post, 1–5000 characters. | "body", "text" |
+| **Author name** | `AuthorName` (value object) | The author's display name, copied from the token's `name` claim (the email in the prototype) when the post is created, so the list can show it without asking Identity. Never updated afterwards. | "username" (that is Identity's term) |
+| **Post content** | `PostContent` (value object) | The text of a post, 1–5000 characters, not only whitespace, with no NUL (U+0000) characters, which PostgreSQL cannot store. | "body", "text" |
 | **Create** (a post) | `CreatePost` (command) | Publish a new post. Denied if the author is blocked. | "send", "write" |
+| **Post created** | `PostCreated` (domain event in `Domain.Posts`; integration event in `Forum.Contracts.Discussions`) | The fact that a post was created. The aggregate raises the domain event; the outbox turns it into the integration event, which carries plain IDs and the content. | "post added", "new post" |
+| **List** (posts) | `ListPosts` (query) → `PostsPage` of `PostSummary` | One page of posts, newest first. The next page starts before the last post ID of this one (`NextCursor`). | "feed", "timeline" |
 | **Delete** (a post) | `DeletePost` (command) | Target design. The author removes their post. It becomes a soft delete with `DeletedAt` set. | "remove" |
-| **Blocked author** ⚠️ | `BlockedUsers` (read model) | An author whose `UserBlocked` event has reached Discussions. Such an author may not create posts. Existing posts stay visible. | "banned user" |
+| **Blocked author** ⚠️ | `IBlockedAuthors`, `BlockedAuthor` row in table `blocked_authors` (read model) | An author whose `UserBlocked` event has reached Discussions. Such an author may not create posts. Existing posts stay visible. | "banned user" |
+| **Block** (an author) | `IBlockedAuthors.BlockAsync`, called by `UserBlockedConsumer` (slice `OnUserBlocked`) | Records a blocked author when `UserBlocked` arrives. Idempotent: a repeated event changes nothing. Discussions never decides a block itself. | "ban" |
 | **Thread** / **Topic** | (target design) | A group of posts on one subject. Not modelled in the prototype. | |
 
 ---
@@ -134,7 +138,8 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **Integration event** | A fact published to other contexts through the broker, such as `UserReportThresholdReached`. Defined in `Forum.Contracts`. | Domain event |
 | **Command** | A request to change state, such as `FileReport`. It may fail, and failure comes back as a `Result` error. | Event |
 | **Query** | A request to read state, such as `GetReportsForUser`. Never changes state. | |
-| **Outbox** | A table where events are saved in the same transaction as the state change. A relay then publishes them. | |
+| **Outbox** | A table (`outbox_messages`) where integration events are saved in the same transaction as the state change. An `OutboxInterceptor` turns the aggregates' domain events into outbox messages on `SaveChanges`. A relay then publishes them (not built yet). | |
+| **Consumer** | `IIntegrationEventConsumer<TEvent>`: the code that reacts to one integration event from another context, such as `UserBlockedConsumer`. Must be idempotent, because events can be delivered more than once. | Command handler |
 | **Inbox** | A record of processed message IDs, used to skip redelivered messages. | |
 | **Message ID** | The unique ID of one delivered integration event, used for idempotency. | `PostId` (a forum post is a "post", never a "message") |
 | **Read model** | A local, query-only copy of data, fed by events, such as `BlockedUsers` or `PostSnapshots`. | Aggregate |

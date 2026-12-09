@@ -2,4 +2,8 @@
   <ItemGroup>
     <PackageReference Include="Sviatoslav93.FunctionalPrimitives" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Forum.Contracts\Forum.Contracts.csproj" />
+  </ItemGroup>
 </Project>

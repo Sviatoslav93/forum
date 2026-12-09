@@ -1,9 +1,10 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
 // One PostgreSQL server for local dev; each service owns its own database on it and never reads
-// another's. Only Identity has one so far.
+// another's.
 var postgres = builder.AddPostgres("postgres").WithDataVolume();
 var identityDb = postgres.AddDatabase("identity-db", databaseName: "identity");
+var discussionsDb = postgres.AddDatabase("discussions-db", databaseName: "discussions");
 
 // The BFF's client secret at the identity provider: generated once, kept in user secrets.
 var bffClientSecret = builder.AddParameter(
@@ -21,6 +22,17 @@ var identity = builder
     .WithReference(identityDb)
     .WaitFor(identityDb)
     .WithEnvironment("Identity__Clients__Bff__ClientSecret", bffClientSecret);
+
+// Discussions: posts. Accepts the identity server's access tokens (audience forum-api) and keeps its own
+// copy of blocked users. Port 5400 (launchSettings.json). Not behind the BFF yet: no /api/posts route.
+builder
+    .AddDotnetProject("discussions", "../Discussions/Forum.Discussions.Api/Forum.Discussions.Api.csproj")
+    .WithReference(discussionsDb)
+    .WaitFor(discussionsDb)
+    .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
+    .WaitFor(identity)
+    // The Scalar API reference (Development only), linked from the dashboard.
+    .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
 // Backend-for-frontend: owns the session cookie, signs users in through Identity and will proxy
 // /api/** to the forum services. Port 5200 (launchSettings.json).
