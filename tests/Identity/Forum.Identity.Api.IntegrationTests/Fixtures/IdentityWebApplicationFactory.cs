@@ -1,8 +1,16 @@
+using Forum.BuildingBlocks.Messaging;
+using Forum.BuildingBlocks.Messaging.Consumers;
+using Forum.BuildingBlocks.Messaging.Outbox;
+using Forum.Contracts;
 using Forum.Identity.Api.Auth;
 using Forum.Identity.Api.Db;
+using FunctionalPrimitives;
+using FunctionalPrimitives.Monads.Results;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -34,6 +42,33 @@ public sealed class IdentityWebApplicationFactory : WebApplicationFactory<Progra
         builder.UseEnvironment("Development");
         builder.UseSetting($"ConnectionStrings:{DbSetup.ConnectionStringName}", _connectionString);
         builder.UseSetting("Identity:Clients:Bff:ClientSecret", ClientSecret);
+        // Never connected to: the relay and the consumer host are taken out below.
+        builder.UseSetting($"ConnectionStrings:{MessagingSetup.ConnectionStringName}", "amqp://localhost");
+        builder.ConfigureTestServices(services => services.RemoveMessagingHostedServices());
+    }
+
+    /// <summary>
+    /// Delivers an integration event the way the consumer host does: through the dispatcher and its inbox,
+    /// in a fresh scope.
+    /// </summary>
+    public async Task<Result<Unit>> DeliverAsync<TEvent>(TEvent integrationEvent)
+        where TEvent : IIntegrationEvent
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope
+            .ServiceProvider.GetRequiredService<IntegrationEventDispatcher<ForumIdentityDbContext>>()
+            .DispatchAsync(integrationEvent, CancellationToken.None);
+    }
+
+    public async Task<List<OutboxMessage>> OutboxMessagesAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        return await scope
+            .ServiceProvider.GetRequiredService<ForumIdentityDbContext>()
+            .Set<OutboxMessage>()
+            .AsNoTracking()
+            .OrderBy(m => m.OccurredAt)
+            .ToListAsync();
     }
 
     // A browser: keeps cookies, doesn't follow redirects (tests inspect each one).
@@ -46,7 +81,7 @@ public sealed class IdentityWebApplicationFactory : WebApplicationFactory<Progra
         return await scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync(email);
     }
 
-    // What blocking an account will do (see AccountBlock).
+    // Sets the block directly, without the BlockAccount command and its event (see AccountBlock).
     public async Task BlockAsync(string email)
     {
         await using var scope = Services.CreateAsyncScope();

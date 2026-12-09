@@ -1,3 +1,4 @@
+using Forum.Identity.Api.Accounts;
 using Forum.Identity.Api.Auth;
 using Forum.Identity.Api.Db;
 using Forum.Identity.Api.Endpoints;
@@ -11,7 +12,7 @@ builder.AddServiceDefaults();
 builder.AddIdentityDb();
 
 // The email is the username. Only a minimum length for passwords, no email confirmation.
-// Lockout is on: blocking an account will set a permanent lockout.
+// Lockout is on: blocking an account sets a permanent lockout (Accounts/BlockAccount).
 builder
     .Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     {
@@ -40,6 +41,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.AddForumOpenIddict();
+builder.AddAccounts();
 builder.Services.AddHostedService<ClientSeeder>();
 if (builder.Environment.IsDevelopment())
 {
