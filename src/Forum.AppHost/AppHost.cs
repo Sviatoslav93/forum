@@ -26,6 +26,8 @@ var identity = builder
     .AddDotnetProject("identity", "../Identity/Forum.Identity.Api/Forum.Identity.Api.csproj")
     .WithReference(identityDb)
     .WaitFor(identityDb)
+    .WithReference(messaging)
+    .WaitFor(messaging)
     .WithEnvironment("Identity__Clients__Bff__ClientSecret", bffClientSecret);
 
 // Discussions: posts. Accepts the identity server's access tokens (audience forum-api) and keeps its own

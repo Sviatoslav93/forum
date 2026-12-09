@@ -72,7 +72,7 @@ dotnet test Forum.slnx                       # unit + Testcontainers integration
 - **Expected noise in the UI:**
   - The "Invalid PrimeUI License" badge (bottom right) and its console warning.
   - A console 401 from `/bff/user` whenever nobody is signed in: that's how the client learns it's signed out.
-- **Blocking can't be driven yet.** Only a `UserBlocked` event blocks an author. RabbitMQ delivers it, but nothing publishes one yet. The integration tests cover the 403.
+- **Blocking is permanent and survives restarts.** When five distinct users have reported someone, Identity locks the account for good. The postgres data volume keeps that lock, so a demo user blocked in one run stays blocked in the next. To start clean, run `node $D down`, then `docker volume ls | grep forum.apphost` and remove the `-postgres-data` volume.
 - **RabbitMQ** runs as the `messaging` container, with the management UI linked from the Aspire dashboard. To list the queues: `docker exec $(docker ps -qf name=^messaging) rabbitmqctl list_queues name messages`.
 - **The data volume persists.** Posts from earlier runs show up in `list`, so check for the ids you created rather than an exact list.
 

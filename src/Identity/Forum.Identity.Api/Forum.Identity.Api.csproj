@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Messaging\Forum.BuildingBlocks.Messaging.csproj" />
     <ProjectReference Include="..\..\common\Forum.ServiceDefaults\Forum.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>
