@@ -1,14 +1,14 @@
 ---
 name: run-forum
-description: Run, start, stop and drive the Forum system (Aspire AppHost: Identity, Discussions, BFF, Angular client) - sign in as a demo user, get an access token, create and list posts, take a screenshot of the web UI, check that a change works in the running app.
+description: Run, start, stop and drive the Forum system (Aspire AppHost: Identity, Discussions, Moderation, BFF, Angular client) - sign in as a demo user, get an access token, create and list posts, report a user and watch them get blocked, take a screenshot of the web UI, check that a change works in the running app.
 ---
 
 # Run the Forum
 
-Paths are relative to the repo root. The whole system starts with the Aspire AppHost: PostgreSQL (Docker), Identity on :5300, Discussions on :5400, BFF on :5200 and the Angular dev server on :4200.
+Paths are relative to the repo root. The whole system starts with the Aspire AppHost: PostgreSQL and RabbitMQ (Docker), Identity on :5300, Discussions on :5400, Moderation on :5500, BFF on :5200 and the Angular dev server on :4200.
 
 You drive it in two ways:
-- **API:** `.claude/skills/run-forum/driver.mjs` (Node, no dependencies) starts and stops the AppHost, signs in as a seeded demo user over HTTP, and calls the Discussions API with the token.
+- **API:** `.claude/skills/run-forum/driver.mjs` (Node, no dependencies) starts and stops the AppHost, signs in as a seeded demo user over HTTP, and calls the Discussions and Moderation APIs with the token.
 - **Web UI:** `playwright-cli`, through the Angular client.
 
 ## Prerequisites
@@ -20,12 +20,15 @@ You drive it in two ways:
 
 ```bash
 D=.claude/skills/run-forum/driver.mjs
-node $D up                                   # starts the AppHost in the background, waits until all 4 are healthy (20-40 s)
+node $D up                                   # starts the AppHost in the background, waits until all 5 are healthy (20-60 s)
 node $D token                                # signs in as alice@forum.test, prints sub/name/aud/exp and the token
 node $D create "Hello from the driver"       # POST /api/posts as alice → 201 { id }
 node $D create "Bob says hi" bob@forum.test  # as another demo user
 node $D list 2                               # GET /api/posts?limit=2, newest first, with nextCursor
 node $D call GET "/api/posts?limit=0"        # any Discussions request → 400 "Limit must be 1-100."
+node $D report <postId> carol@forum.test     # POST /api/reports as carol: report the post's author → 201 { id }
+node $D report <postId> carol@forum.test Harassment "Insults in the thread"   # category and text
+node $D reported bob@forum.test              # GET /api/reports/users/{id}: reports, count, threshold
 node $D status                               # up/DOWN per service
 node $D logs 80                              # tail of the AppHost log
 node $D down                                 # stops the AppHost, removes leftover containers
@@ -33,6 +36,21 @@ node $D down                                 # stops the AppHost, removes leftov
 
 - **Demo users:** `alice`, `bob`, `carol`, `dave`, `erin`, `frank` `@forum.test`, all with password `forum-demo`.
 - **Tokens:** cached per user until expiry. The state file (pid, generated client secret, tokens) and the log are in `<os tmp>/forum-run/`.
+
+- **Reports:** `report` defaults to category `Spam`. A second report by the same user about the same author → 409 "You have already reported this user."; reporting your own post → 400. A post created a moment ago may answer 404 for a second or two: Moderation learns about posts from the `PostCreated` event.
+
+### Block demo
+
+Pick an author nobody has blocked yet (frank is the usual one on a fresh volume; see the gotcha on permanent blocks):
+
+```bash
+id=$(node $D create "Something rude" frank@forum.test | grep -oE '[0-9a-f-]{36}')
+for u in alice bob carol dave erin; do node $D report $id $u@forum.test; done
+node $D reported frank@forum.test            # validReporterCount 5, thresholdReachedAt set
+node $D token frank@forum.test               # fails: the account is locked
+```
+
+The 5th report raises `UserReportThresholdReached`; Identity locks the account and publishes `UserBlocked`; Discussions then rejects frank's posts (403) and Moderation rejects frank's reports (403).
 
 ### Web UI with playwright-cli
 
@@ -51,7 +69,7 @@ playwright-cli screenshot --filename=.playwright-cli/02-signed-in.png
 playwright-cli close
 ```
 
-Screenshots land in `.playwright-cli/` (gitignored); look at them with the Read tool. Signed in, the home page is the feed: a "New post" textbox and "Post" button on top, the posts below (`app-post-item`, 20 a page) and a "Load more" button while older ones exist. The BFF proxies `/api/posts` to Discussions. The moon/sun button in the toolbar switches the theme (saved in `localStorage` as `forum-theme`).
+Screenshots land in `.playwright-cli/` (gitignored); look at them with the Read tool. Signed in, the home page is the feed: a "New post" textbox and "Post" button on top, the posts below (`app-post-item`, 20 a page) and a "Load more" button while older ones exist. The BFF proxies `/api/posts` to Discussions. Each post by someone else has a "More actions" (⋯) button; its menu has "Report", which opens a dialog (reason category, text, "Report"). Success shows a "Report sent" toast; a second report about the same author shows "You have already reported this user." in the dialog. Your own posts have no ⋯ button. The BFF proxies `/api/reports` to Moderation. The moon/sun button in the toolbar switches the theme (saved in `localStorage` as `forum-theme`).
 
 ## Run (human path)
 
@@ -66,7 +84,7 @@ dotnet test Forum.slnx                       # unit + Testcontainers integration
 ## Gotchas
 
 - **The driver must start the system.** It passes its own `Parameters__bff-client-secret`, and Identity re-registers `forum-bff` with that secret on every start, so the driver can redeem codes. Against a system it didn't start, `token` stops with "No client secret: start the system with "up" first".
-- **Fixed ports** (5300/5400/5200/4200). If another AppHost is already running (yours, or one started from the IDE), `up` refuses: "Already answering: identity, discussions, client. Another AppHost is running...". Stop that one first. It is usually a `dotnet.exe` whose command line contains `Forum.AppHost`.
+- **Fixed ports** (5300/5400/5500/5200/4200). If another AppHost is already running (yours, or one started from the IDE), `up` refuses: "Already answering: identity, discussions, client. Another AppHost is running...". Stop that one first. It is usually a `dotnet.exe` whose command line contains `Forum.AppHost`.
 - **Killing the AppHost can leave the postgres container running.** Aspire doesn't always remove it after a hard kill. `down` removes this repo's session containers (label `usvc-dev.persistent=false`, mount `forum.apphost-*`) and keeps the `forum.apphost-*-postgres-data` volume, so posts and accounts survive restarts.
 - **`playwright-cli` writes to `.playwright-cli/`** in the current folder (snapshots, console logs). It's gitignored at the repo root.
 - **Expected noise in the UI:**

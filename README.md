@@ -5,7 +5,7 @@ A forum application where logged-in users post messages. Customer support needs 
 ## Features
 
 - **Posting**: logged-in users create and read messages.
-- **Content reporting**: users report messages they find inappropriate. Customer support reviews the reports to find and act on problematic content.
+- **Content reporting**: a user reports another user by citing one of their posts and giving a reason. Each user can report another user only once. When five different users have reported someone, the account is blocked: it can no longer sign in, post or report. Customer support can read the reports about any user.
 
 ## Architecture
 
@@ -27,7 +27,7 @@ src/
     Forum.Contracts/          integration events (the published language)
     Forum.ServiceDefaults/    telemetry, health checks, service discovery
   Identity/
-    Forum.Identity.Api/       OpenID Connect server (OpenIddict + ASP.NET Core Identity, PostgreSQL)
+    Forum.Identity.Api/       OpenID Connect server (OpenIddict + ASP.NET Core Identity, PostgreSQL); blocks accounts
   Discussions/
     Forum.Discussions.Api/    posts: create and list, deny blocked authors (PostgreSQL)
   Moderation/
@@ -51,7 +51,7 @@ Services never call each other. They exchange integration events (`Forum.Contrac
 
 ### Sign-in
 
-The browser talks only to the BFF and never holds a token. `/bff/login` and `/bff/register` send the browser to the identity server's own pages, using the authorization code flow with PKCE. The BFF swaps the code for tokens and keeps them in the encrypted, HttpOnly `forum.session` cookie (`SameSite=Strict`). That cookie expires with the one-hour access token, because there are no refresh tokens yet. Every `/api/**` and `/bff/**` call must carry `X-CSRF: 1`. Later, the BFF will proxy `/api/**` to the forum services with `Authorization: Bearer <token>`.
+The browser talks only to the BFF and never holds a token. `/bff/login` and `/bff/register` send the browser to the identity server's own pages, using the authorization code flow with PKCE. The BFF swaps the code for tokens and keeps them in the encrypted, HttpOnly `forum.session` cookie (`SameSite=Strict`). That cookie expires with the one-hour access token, because there are no refresh tokens yet. Every `/api/**` and `/bff/**` call must carry `X-CSRF: 1`. The BFF proxies `/api/posts/**` to Discussions and `/api/reports/**` to Moderation, with `Authorization: Bearer <token>`. `/bff/user` returns the signed-in user's `id` (the token's `sub`), `email` and `expiresAt`.
 
 ### Discussions
 
@@ -127,6 +127,49 @@ dotnet test Forum.slnx
 # Angular unit tests
 cd src/Frontend/forum-client && npm install && npx ng test --watch=false
 ```
+
+### Blocking an account
+
+```
+Client ──POST /api/reports──▶ BFF ──▶ Moderation   5th distinct reporter: UserReportThresholdReached
+                                         │ outbox → forum.events
+                                         ▼
+                                      Identity      lockout forever; UserBlocked
+                                         │ outbox → forum.events
+                         ┌───────────────┴───────────────┐
+                         ▼                               ▼
+                    Discussions                      Moderation
+                 posting → 403                     reporting → 403
+```
+
+Identity's `BlockAccountOnThresholdConsumer` locks the account (`LockoutEnd = DateTimeOffset.MaxValue`) and writes `UserBlocked` to its outbox in the same transaction. From then on the identity server refuses to sign the user in or issue tokens. Blocking an account that is already blocked does nothing and publishes nothing, so a redelivered event is harmless.
+
+### Reporting in the client
+
+Every post by someone else has a "More actions" (⋯) menu with **Report**. The dialog shows the post, a reason category and a text of up to 500 characters. Success shows a "Report sent" toast. The service's answer for a second report ("You have already reported this user."), a blocked reporter or an unknown post appears in the dialog. Your own posts have no menu.
+
+## Assumptions
+
+The task statement leaves these open. The choices below are the ones the code implements.
+
+- **A1. A report is about the author of the cited post.** The client sends only `postId`. Moderation finds the author from its own copy of the post, so a client can't report someone with a post they didn't write.
+- **A2. Blocking is permanent.** It is an Identity lockout until `DateTimeOffset.MaxValue`, and sign-in and token issuance are refused. An access token issued before the block stays valid for up to an hour (there are no refresh tokens), but Discussions and Moderation refuse the user as soon as `UserBlocked` reaches them. A blocked user's existing posts stay visible.
+- **A3. Reports filed before a block still count.** A blocked user can't file new reports.
+- **A4. A post can be reported once Moderation has received its `PostCreated` event.** Until then the API answers 404. The system is eventually consistent, usually within a second.
+- **A5. Every report counts at once.** There is no review step, AI or human. The threshold is configurable (`Moderation:BlockThreshold`, default 5), and reaching it raises the event once.
+- **A6. Reports never expire and can't be withdrawn.**
+- **A7. Any signed-in user can read the reports about a user** (`GET /api/reports/users/{userId}`, without the reporters' identities). The prototype has no customer-support role yet.
+- **A8. A rejected report still uses up the reporter's one report about that user.** No report is rejected today (see A5), but `ReportStatus.Rejected` exists for a later review step, and the one-report rule counts every stored report, whatever its status.
+
+## Tests
+
+The rules of the task have tests at each level:
+
+| Rule | Tests |
+|------|-------|
+| A duplicate report doesn't count | `ReportedUserTests` (domain), `FileReportHandlerTests`, `ReportsApiTests` (409 with an unchanged count; five duplicates from one reporter count once; one reporter twice at once counts once) |
+| Five distinct reporters block the account | `ReportedUserTests` (the event is raised on the 5th and only once), `ReportsApiTests` (four reporters publish nothing; the 5th writes `UserReportThresholdReached` to the outbox once), `AccountBlockingTests` (Identity locks the account, refuses sign-in and publishes `UserBlocked`) |
+| Concurrent reports count exactly | `ReportsApiTests`: 10 reporters in parallel → a count of 10 and exactly one outbox event |
 
 ## Run it
 

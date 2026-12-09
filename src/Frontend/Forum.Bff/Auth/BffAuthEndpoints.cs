@@ -101,9 +101,10 @@ public static partial class BffAuthEndpoints
     private static async Task<IResult> GetUserAsync(HttpContext httpContext)
     {
         var result = await httpContext.AuthenticateAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        var id = result.Principal?.FindFirst("sub")?.Value ?? string.Empty;
         var email = result.Principal?.Identity?.Name ?? string.Empty;
         var expiresAt = result.Properties?.ExpiresUtc ?? DateTimeOffset.MinValue;
-        return Results.Ok(new UserInfoResponse(email, expiresAt));
+        return Results.Ok(new UserInfoResponse(id, email, expiresAt));
     }
 
     [LoggerMessage(

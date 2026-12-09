@@ -1,5 +1,8 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
+import { MenuItem } from 'primeng/api';
 import { Avatar } from 'primeng/avatar';
+import { Button } from 'primeng/button';
+import { Menu } from 'primeng/menu';
 
 import { PostSummary } from './posts.api';
 
@@ -35,10 +38,11 @@ export function avatarTone(authorId: string): (typeof AVATAR_TONES)[number] {
   return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
 }
 
-// One post. The content is bound as text, never as HTML.
+// One post. The content is bound as text, never as HTML. Other people's posts get a "⋯" menu with
+// "Report", which asks the parent to open the report dialog.
 @Component({
   selector: 'app-post-item',
-  imports: [Avatar],
+  imports: [Avatar, Button, Menu],
   template: `
     <article class="post" tabindex="-1">
       <p-avatar
@@ -52,6 +56,19 @@ export function avatarTone(authorId: string): (typeof AVATAR_TONES)[number] {
         <div class="meta">
           <span class="author">{{ post().authorName }}</span>
           <time [attr.datetime]="post().createdAt" [title]="title()">{{ time() }}</time>
+          @if (canReport()) {
+            <p-button
+              class="actions"
+              icon="pi pi-ellipsis-h"
+              text
+              rounded
+              size="small"
+              severity="secondary"
+              ariaLabel="More actions"
+              (onClick)="menu.toggle($event)"
+            />
+            <p-menu #menu [model]="menuItems" [popup]="true" appendTo="body" />
+          }
         </div>
         <p class="content">{{ post().content }}</p>
       </div>
@@ -87,6 +104,9 @@ export function avatarTone(authorId: string): (typeof AVATAR_TONES)[number] {
       color: var(--p-text-color);
       overflow-wrap: anywhere;
     }
+    .actions {
+      margin: -0.375rem -0.5rem -0.375rem auto;
+    }
     time {
       flex: none;
       font-size: 0.75rem;
@@ -102,6 +122,13 @@ export function avatarTone(authorId: string): (typeof AVATAR_TONES)[number] {
 })
 export class PostItem {
   readonly post = input.required<PostSummary>();
+  // False on the signed-in user's own posts: nobody reports themselves.
+  readonly canReport = input(false);
+  readonly report = output<void>();
+
+  protected readonly menuItems: MenuItem[] = [
+    { label: 'Report', icon: 'pi pi-flag', command: () => this.report.emit() },
+  ];
 
   protected readonly initials = computed(() => this.post().authorName.slice(0, 2));
   protected readonly tone = computed(() => avatarTone(this.post().authorId));

@@ -25,7 +25,8 @@ public sealed class FakeDestination : HttpMessageHandler, IForwarderHttpClientFa
         _requests.Add(
             new ProxiedRequest(
                 request.Method,
-                request.RequestUri!.PathAndQuery,
+                request.RequestUri!.Host,
+                request.RequestUri.PathAndQuery,
                 request.Headers.Authorization?.ToString(),
                 request.Headers.Contains("Cookie"),
                 request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken)
@@ -41,6 +42,7 @@ public sealed class FakeDestination : HttpMessageHandler, IForwarderHttpClientFa
 
 public sealed record ProxiedRequest(
     HttpMethod Method,
+    string Host,
     string PathAndQuery,
     string? Authorization,
     bool HasCookie,

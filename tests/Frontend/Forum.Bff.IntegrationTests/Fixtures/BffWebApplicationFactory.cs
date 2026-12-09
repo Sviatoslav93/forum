@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Forum.Bff.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -74,6 +76,10 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
 
     public static string IdTokenFor(string email) => $"id-token-for-{email}";
 
+    // A stable user ID per email, as the identity provider's "sub" claim.
+    public static string UserIdFor(string email) =>
+        new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(email)).AsSpan(0, 16)).ToString();
+
     // GET /test/signin?email=... creates the same session cookie the OpenID Connect sign-in
     // does: the email as the user's name and the tokens stored inside the cookie.
     private sealed class TestSignInStartupFilter : IStartupFilter
@@ -89,7 +95,7 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
                         {
                             var email = context.Request.Query["email"].ToString();
                             var identity = new ClaimsIdentity(
-                                [new Claim("email", email)],
+                                [new Claim("sub", UserIdFor(email)), new Claim("email", email)],
                                 "test",
                                 nameType: "email",
                                 roleType: "role"

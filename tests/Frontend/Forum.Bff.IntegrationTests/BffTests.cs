@@ -162,7 +162,9 @@ public sealed class BffTests : IDisposable
         var body = await response.Content.ReadAsStringAsync();
         body.ShouldNotContain(BffWebApplicationFactory.AccessTokenFor(Email));
         body.ShouldNotContain(BffWebApplicationFactory.IdTokenFor(Email));
-        (await response.Content.ReadFromJsonAsync<UserInfoResponse>())!.Email.ShouldBe(Email);
+        var user = (await response.Content.ReadFromJsonAsync<UserInfoResponse>())!;
+        user.Email.ShouldBe(Email);
+        user.Id.ShouldBe(BffWebApplicationFactory.UserIdFor(Email));
     }
 
     [Fact]
