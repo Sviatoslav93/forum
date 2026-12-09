@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feed UI · Forum design</title>
+    <!--
+      Static mockup of the feed (plans/2026-12-09-feed-ui-and-bff-posts-route.md).
+      It imitates PrimeNG's Aura preset (emerald primary) with plain CSS, so it opens from disk
+      with no build. Class names hint at the PrimeNG component used.
+
+      Themes: light uses Aura's slate surfaces, dark its zinc surfaces. Dark is on when <html>
+      has the class "app-dark", the same selector the client gives PrimeNG (darkModeSelector),
+      so the mockup and the app switch the same way. The first visit follows the system setting.
+    -->
+    <script>
+      // Before first paint, to avoid a light flash: saved choice, else the system setting.
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem('forum-theme');
+        } catch {
+          // no storage (sandboxed or data: URL): follow the system setting
+        }
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('app-dark', dark);
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --primary: #10b981; /* emerald-500 */
+        --primary-hover: #059669;
+        --primary-text: #ffffff;
+        --primary-link: #059669;
+        --focus-ring: rgba(16, 185, 129, 0.25);
+        --page-bg: #f1f5f9; /* slate-100 */
+        --ground-bg: #f8fafc; /* slate-50: the app's body */
+        --content-bg: #ffffff; /* cards, list */
+        --input-bg: #ffffff;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --text: #334155;
+        --text-strong: #0f172a;
+        --muted: #64748b;
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --error-text: #b91c1c;
+        --warn-bg: #fefce8;
+        --warn-border: #fef08a;
+        --warn-text: #a16207;
+        --success-bg: #f0fdf4;
+        --success-border: #bbf7d0;
+        --success-text: #15803d;
+        --avatar-a-bg: #d1fae5;
+        --avatar-a-fg: #047857;
+        --avatar-b-bg: #e0e7ff;
+        --avatar-b-fg: #4338ca;
+        --avatar-c-bg: #fce7f3;
+        --avatar-c-fg: #be185d;
+        --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.1);
+        --skeleton: #e2e8f0;
+        --skeleton-shine: #f1f5f9;
+        --radius: 6px;
+        --radius-lg: 12px;
+      }
+      :root.app-dark {
+        color-scheme: dark;
+        --primary: #34d399; /* emerald-400: Aura's dark primary */
+        --primary-hover: #6ee7b7;
+        --primary-text: #09090b;
+        --primary-link: #34d399;
+        --focus-ring: rgba(52, 211, 153, 0.3);
+        --page-bg: #000000;
+        --ground-bg: #09090b; /* zinc-950 */
+        --content-bg: #18181b; /* zinc-900 */
+        --input-bg: #09090b; /* Aura's dark form fields sit darker than the card */
+        --border: #3f3f46; /* zinc-700 */
+        --border-strong: #52525b;
+        --text: #d4d4d8;
+        --text-strong: #fafafa;
+        --muted: #a1a1aa;
+        --error-bg: rgba(239, 68, 68, 0.12);
+        --error-border: rgba(239, 68, 68, 0.36);
+        --error-text: #fca5a5;
+        --warn-bg: rgba(234, 179, 8, 0.12);
+        --warn-border: rgba(234, 179, 8, 0.36);
+        --warn-text: #fde047;
+        --success-bg: rgba(34, 197, 94, 0.12);
+        --success-border: rgba(34, 197, 94, 0.36);
+        --success-text: #86efac;
+        --avatar-a-bg: rgba(16, 185, 129, 0.2);
+        --avatar-a-fg: #6ee7b7;
+        --avatar-b-bg: rgba(99, 102, 241, 0.22);
+        --avatar-b-fg: #a5b4fc;
+        --avatar-c-bg: rgba(236, 72, 153, 0.2);
+        --avatar-c-fg: #f9a8d4;
+        --shadow: 0 0 0 1px #27272a;
+        --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.6);
+        --skeleton: #27272a;
+        --skeleton-shine: #3f3f46;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--page-bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .page-header {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 24px 8px;
+      }
+      .page-header h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        color: var(--text-strong);
+      }
+      .page-header p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .states {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 16px 24px 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+        gap: 24px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      figcaption strong {
+        color: var(--text-strong);
+      }
+
+      /* One browser frame per state */
+      .frame {
+        background: var(--ground-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+      .p-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--content-bg);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 16px;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--text-strong);
+      }
+      .toolbar-end {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+      }
+      main {
+        padding: 20px 16px 24px;
+        max-width: 48rem;
+        margin: 0 auto;
+      }
+
+      /* p-button */
+      .p-button {
+        font: inherit;
+        border: 1px solid var(--primary);
+        background: var(--primary);
+        color: var(--primary-text);
+        border-radius: var(--radius);
+        padding: 7px 14px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .p-button:hover {
+        background: var(--primary-hover);
+      }
+      .p-button.text {
+        background: transparent;
+        border-color: transparent;
+        color: var(--primary-link);
+      }
+      .p-button.text.secondary {
+        color: var(--muted);
+      }
+      .p-button.loading {
+        opacity: 0.75;
+      }
+      .spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* p-card (composer) */
+      .p-card {
+        background: var(--content-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        padding: 14px;
+        margin-bottom: 16px;
+      }
+      .p-textarea {
+        width: 100%;
+        min-height: 72px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        background: var(--input-bg);
+        padding: 8px 10px;
+        font: inherit;
+        color: var(--text-strong);
+        resize: none;
+        white-space: pre-wrap;
+      }
+      .p-textarea.placeholder {
+        color: var(--muted);
+      }
+      .p-textarea.invalid {
+        border-color: var(--error-text);
+      }
+      .p-textarea.focus {
+        border-color: var(--primary);
+        outline: 3px solid var(--focus-ring);
+      }
+      .composer-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 8px;
+      }
+      .counter {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .counter.over {
+        color: var(--error-text);
+        font-weight: 600;
+      }
+
+      /* p-message */
+      .p-message {
+        border: 1px solid;
+        border-radius: var(--radius);
+        padding: 8px 12px;
+        margin-top: 8px;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .p-message.error {
+        background: var(--error-bg);
+        border-color: var(--error-border);
+        color: var(--error-text);
+      }
+      .p-message.warn {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+      }
+      .p-message .grow {
+        flex: 1;
+      }
+
+      /* post list */
+      .post-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        background: var(--content-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+      }
+      .post-list > li + li {
+        border-top: 1px solid var(--border);
+      }
+      .post {
+        display: flex;
+        gap: 10px;
+        padding: 12px 14px;
+      }
+      .post.new {
+        background: var(--success-bg);
+      }
+      .p-avatar {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        background: var(--avatar-a-bg);
+        color: var(--avatar-a-fg);
+      }
+      .p-avatar.b {
+        background: var(--avatar-b-bg);
+        color: var(--avatar-b-fg);
+      }
+      .p-avatar.c {
+        background: var(--avatar-c-bg);
+        color: var(--avatar-c-fg);
+      }
+      .post-body {
+        min-width: 0;
+        flex: 1;
+      }
+      .post-meta {
+        display: flex;
+        gap: 6px;
+        align-items: baseline;
+      }
+      .author {
+        font-weight: 600;
+        color: var(--text-strong);
+      }
+      time {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .content {
+        margin: 2px 0 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: var(--text);
+      }
+      .more {
+        padding: 10px;
+        text-align: center;
+      }
+      .end {
+        padding: 10px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* p-skeleton */
+      .p-skeleton {
+        background: linear-gradient(90deg, var(--skeleton) 0, var(--skeleton-shine) 50%, var(--skeleton) 100%);
+        background-size: 200% 100%;
+        animation: shimmer 1.4s infinite;
+        border-radius: var(--radius);
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -200% 0;
+        }
+      }
+      .sk-circle {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        flex: none;
+      }
+      .sk-line {
+        height: 10px;
+        margin: 6px 0;
+      }
+
+      /* empty state */
+      .empty {
+        text-align: center;
+        padding: 32px 16px;
+        background: var(--content-bg);
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius-lg);
+        color: var(--muted);
+      }
+      .empty strong {
+        display: block;
+        color: var(--text-strong);
+        margin-bottom: 4px;
+      }
+
+      /* p-toast */
+      .p-toast {
+        position: relative;
+        margin: -8px 0 12px auto;
+        width: 240px;
+        /* the tint is see-through in dark: lay it over an opaque surface */
+        background: linear-gradient(var(--success-bg), var(--success-bg)), var(--content-bg);
+        border: 1px solid var(--success-border);
+        color: var(--success-text);
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        box-shadow: var(--shadow-raised);
+      }
+
+      /* theme switch: p-button text, icon pi-moon / pi-sun */
+      .theme-toggle {
+        padding: 4px 8px;
+        font-size: 16px;
+        line-height: 1;
+      }
+      .theme-toggle::before {
+        content: '☾';
+      }
+      .app-dark .theme-toggle::before {
+        content: '☀';
+      }
+      .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .page-header .theme-toggle {
+        border: 1px solid var(--border-strong);
+        color: var(--text);
+      }
+
+      /* future: report entry point */
+      .post-menu {
+        flex: none;
+        color: var(--border-strong);
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius);
+        padding: 0 6px;
+        height: 22px;
+        font-size: 12px;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <h1>Feed UI: states</h1>
+        <p>
+          Static mockup for the feed slice (see <code>plans/2026-12-09-feed-ui-and-bff-posts-route.md</code>).
+          Styled after PrimeNG Aura; class names name the PrimeNG component each element uses. Light and dark
+          themes: switch with the button here or in any toolbar.
+        </p>
+      </div>
+      <button class="p-button text theme-toggle" aria-label="Switch theme"></button>
+    </header>
+
+    <div class="states">
+      <!-- 1. Loaded -->
+      <figure>
+        <figcaption><strong>1. Loaded.</strong> First page of 20, newest first. "Load more" uses <code>nextCursor</code>.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-card">
+              <label class="sr-only" for="c1">New post</label>
+              <div id="c1" class="p-textarea placeholder">What's on your mind?</div>
+              <div class="composer-footer">
+                <span class="counter">0 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+            </div>
+            <ul class="post-list">
+              <li>
+                <article class="post">
+                  <span class="p-avatar b">bo</span>
+                  <div class="post-body">
+                    <div class="post-meta">
+                      <span class="author">bob@forum.test</span>
+                      <time datetime="2026-12-09T10:58:00Z" title="9 Dec 2026, 10:58">2m</time>
+                    </div>
+                    <p class="content">Anyone tried the new release yet?</p>
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article class="post">
+                  <span class="p-avatar c">ca</span>
+                  <div class="post-body">
+                    <div class="post-meta">
+                      <span class="author">carol@forum.test</span>
+                      <time datetime="2026-12-09T10:00:00Z" title="9 Dec 2026, 10:00">1h</time>
+                    </div>
+                    <p class="content">Welcome everyone!
+Line breaks are kept, and very long words like https://example.com/a/really/long/link/that/would/otherwise/overflow wrap.</p>
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article class="post">
+                  <span class="p-avatar">da</span>
+                  <div class="post-body">
+                    <div class="post-meta">
+                      <span class="author">dave@forum.test</span>
+                      <time datetime="2026-12-08T17:20:00Z" title="8 Dec 2026, 17:20">8 Dec</time>
+                    </div>
+                    <p class="content">Older posts show the date instead of a relative time.</p>
+                  </div>
+                </article>
+              </li>
+              <li class="more"><button class="p-button text">Load more</button></li>
+            </ul>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 2. First load -->
+      <figure>
+        <figcaption><strong>2. First load.</strong> <code>p-skeleton</code> × 3 rows; the composer is usable already.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-card">
+              <div class="p-textarea placeholder">What's on your mind?</div>
+              <div class="composer-footer">
+                <span class="counter">0 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+            </div>
+            <ul class="post-list" aria-busy="true">
+              <li class="post"><span class="p-skeleton sk-circle"></span><div class="post-body"><div class="p-skeleton sk-line" style="width: 35%"></div><div class="p-skeleton sk-line" style="width: 90%"></div></div></li>
+              <li class="post"><span class="p-skeleton sk-circle"></span><div class="post-body"><div class="p-skeleton sk-line" style="width: 28%"></div><div class="p-skeleton sk-line" style="width: 70%"></div></div></li>
+              <li class="post"><span class="p-skeleton sk-circle"></span><div class="post-body"><div class="p-skeleton sk-line" style="width: 40%"></div><div class="p-skeleton sk-line" style="width: 80%"></div></div></li>
+            </ul>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 3. Publishing and published -->
+      <figure>
+        <figcaption><strong>3. Published.</strong> <code>p-toast</code> confirms; the first page is fetched again, so the new post is on top.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-toast">✓ Post published</div>
+            <div class="p-card">
+              <div class="p-textarea placeholder">What's on your mind?</div>
+              <div class="composer-footer">
+                <span class="counter">0 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+            </div>
+            <ul class="post-list">
+              <li>
+                <article class="post new">
+                  <span class="p-avatar">al</span>
+                  <div class="post-body">
+                    <div class="post-meta"><span class="author">alice@forum.test</span><time>now</time></div>
+                    <p class="content">Hello from Alice!</p>
+                  </div>
+                </article>
+              </li>
+              <li>
+                <article class="post">
+                  <span class="p-avatar b">bo</span>
+                  <div class="post-body">
+                    <div class="post-meta"><span class="author">bob@forum.test</span><time>2m</time></div>
+                    <p class="content">Anyone tried the new release yet?</p>
+                  </div>
+                </article>
+              </li>
+            </ul>
+            <p class="note">While the POST is in flight the button shows <button class="p-button loading" style="padding: 2px 8px"><span class="spinner"></span>Post</button> and the text stays.</p>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 4. Validation -->
+      <figure>
+        <figcaption><strong>4. Invalid post.</strong> Checked in the browser (same rule as <code>PostContent</code>); no request is sent.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-card">
+              <div class="p-textarea invalid">Lorem ipsum dolor sit amet, consectetur adipiscing elit… (5,012 characters)</div>
+              <div class="composer-footer">
+                <span class="counter over">5012 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+              <div class="p-message error" role="alert">Posts can be up to 5000 characters. Shorten yours by 12.</div>
+            </div>
+            <div class="p-card">
+              <div class="p-textarea invalid">&nbsp;</div>
+              <div class="composer-footer">
+                <span class="counter">3 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+              <div class="p-message error" role="alert">Write something before posting.</div>
+            </div>
+            <p class="note">A 400 from the API shows its <code>detail</code> in the same place.</p>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 5. Blocked -->
+      <figure>
+        <figcaption><strong>5. Blocked author.</strong> After a 403 on create the composer is replaced; reading still works.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>spam@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-message error" role="alert" style="margin: 0 0 16px">
+              <span class="grow"><strong>Your account is blocked, so you can't post.</strong><br />You can still read the forum.</span>
+            </div>
+            <ul class="post-list">
+              <li>
+                <article class="post">
+                  <span class="p-avatar b">bo</span>
+                  <div class="post-body">
+                    <div class="post-meta"><span class="author">bob@forum.test</span><time>2m</time></div>
+                    <p class="content">Anyone tried the new release yet?</p>
+                  </div>
+                </article>
+              </li>
+            </ul>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 6. List error -->
+      <figure>
+        <figcaption><strong>6. Can't load posts.</strong> 5xx or network error on <code>GET /api/posts</code>.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-card">
+              <div class="p-textarea placeholder">What's on your mind?</div>
+              <div class="composer-footer">
+                <span class="counter">0 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+            </div>
+            <div class="p-message warn" role="alert">
+              <span class="grow">We can't load posts right now.</span>
+              <button class="p-button text" style="padding: 0 6px">Try again</button>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 7. Empty -->
+      <figure>
+        <figcaption><strong>7. Empty forum.</strong> First page has no items.</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <div class="p-card">
+              <div class="p-textarea focus placeholder">What's on your mind?</div>
+              <div class="composer-footer">
+                <span class="counter">0 / 5000</span>
+                <button class="p-button">Post</button>
+              </div>
+            </div>
+            <div class="empty"><strong>No posts yet</strong>Write the first one.</div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 8. Last page + future report entry -->
+      <figure>
+        <figcaption><strong>8. Last page, and where reporting will go.</strong> <code>nextCursor: null</code> hides "Load more". The dashed <code>⋯</code> is the later <code>p-menu</code> (not in this slice).</figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end"><button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>alice@forum.test <button class="p-button text secondary">Log out</button></span>
+          </div>
+          <main>
+            <ul class="post-list">
+              <li>
+                <article class="post">
+                  <span class="p-avatar">da</span>
+                  <div class="post-body">
+                    <div class="post-meta"><span class="author">dave@forum.test</span><time>3 Dec</time></div>
+                    <p class="content">One of the first posts on the forum.</p>
+                  </div>
+                  <span class="post-menu" title="Later: Report user">⋯</span>
+                </article>
+              </li>
+              <li class="end">You've reached the first post.</li>
+            </ul>
+          </main>
+        </div>
+      </figure>
+    </div>
+    <script>
+      // The app's ThemeService does the same: flip .app-dark on <html> and remember the choice.
+      const root = document.documentElement;
+      const label = () => (root.classList.contains('app-dark') ? 'Switch to light theme' : 'Switch to dark theme');
+      const buttons = document.querySelectorAll('.theme-toggle');
+      const sync = () => buttons.forEach((b) => b.setAttribute('aria-label', label()));
+      buttons.forEach((b) =>
+        b.addEventListener('click', () => {
+          const dark = root.classList.toggle('app-dark');
+          try {
+            localStorage.setItem('forum-theme', dark ? 'dark' : 'light');
+          } catch {
+            // no storage: the choice lasts until reload
+          }
+          sync();
+        }),
+      );
+      sync();
+    </script>
+  </body>
+</html>

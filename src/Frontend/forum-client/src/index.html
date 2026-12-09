@@ -2,10 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>ForumClient</title>
+    <title>Forum</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // Dark or light before the first paint, so the page never flashes the wrong theme. Same rule
+      // as ThemeService: the saved choice, else the system setting.
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem('forum-theme');
+        } catch {
+          // no storage: follow the system setting
+        }
+        const dark =
+          saved === 'light' || saved === 'dark'
+            ? saved === 'dark'
+            : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('app-dark', dark);
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { MessageService } from 'primeng/api';
 
 import { App } from './app';
 import { AuthService } from './core/auth.service';
@@ -10,6 +11,7 @@ describe('App', () => {
       imports: [App],
       providers: [
         provideRouter([]),
+        MessageService,
         { provide: AuthService, useValue: { user: () => user, loaded: () => true } },
       ],
     });
@@ -31,5 +33,11 @@ describe('App', () => {
     expect(page.textContent).toContain('Log in');
     expect(page.textContent).toContain('Register');
     expect(page.textContent).not.toContain('Log out');
+  });
+
+  it('offers a theme switch, signed in or not', () => {
+    const page = render(null);
+
+    expect(page.querySelector('[aria-label^="Switch to"]')).not.toBeNull();
   });
 });

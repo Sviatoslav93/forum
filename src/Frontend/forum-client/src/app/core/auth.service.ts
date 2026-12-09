@@ -54,6 +54,12 @@ export class AuthService {
 
   // Ends the BFF session, then the identity provider's session (it redirects back here).
   async logout(): Promise<void> {
+    // Unsent text is kept per tab (Feed); don't hand it to whoever signs in next.
+    try {
+      sessionStorage.removeItem('forum-draft');
+    } catch {
+      // no storage
+    }
     const response = await firstValueFrom(this.http.post<LogoutResponse>('/bff/logout', null));
     this.state.set({ loaded: true, user: null, unavailable: false });
     window.location.assign(response.logoutUrl ?? '/');

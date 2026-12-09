@@ -12,8 +12,10 @@ builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
 builder.AddBffAuthentication();
 
-// Routes and clusters live in appsettings.json ("ReverseProxy"). None yet: the forum APIs come
-// in later slices, and every route will use "AuthorizationPolicy": "default".
+// Routes and clusters live in appsettings.json ("ReverseProxy"): one route per bounded context
+// (/api/posts → Discussions), each with "AuthorizationPolicy": "default", so an anonymous call is a
+// 401 here and never reaches the API. Cluster addresses (http://discussions) come from Aspire
+// service discovery.
 builder
     .Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
