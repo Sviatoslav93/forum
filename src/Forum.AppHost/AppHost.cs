@@ -24,8 +24,8 @@ var identity = builder
     .WithEnvironment("Identity__Clients__Bff__ClientSecret", bffClientSecret);
 
 // Discussions: posts. Accepts the identity server's access tokens (audience forum-api) and keeps its own
-// copy of blocked users. Port 5400 (launchSettings.json). Not behind the BFF yet: no /api/posts route.
-builder
+// copy of blocked users. Port 5400 (launchSettings.json). The browser reaches it through the BFF (/api/posts).
+var discussions = builder
     .AddDotnetProject("discussions", "../Discussions/Forum.Discussions.Api/Forum.Discussions.Api.csproj")
     .WithReference(discussionsDb)
     .WaitFor(discussionsDb)
@@ -34,14 +34,16 @@ builder
     // The Scalar API reference (Development only), linked from the dashboard.
     .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
-// Backend-for-frontend: owns the session cookie, signs users in through Identity and will proxy
-// /api/** to the forum services. Port 5200 (launchSettings.json).
+// Backend-for-frontend: owns the session cookie, signs users in through Identity and proxies
+// /api/posts to Discussions with the user's access token. Port 5200 (launchSettings.json).
 var bff = builder
     .AddDotnetProject("bff", "../Frontend/Forum.Bff/Forum.Bff.csproj")
     .WithExternalHttpEndpoints()
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
     .WithEnvironment("Auth__ClientSecret", bffClientSecret)
-    .WaitFor(identity);
+    .WaitFor(identity)
+    .WithReference(discussions)
+    .WaitFor(discussions);
 
 // The Angular dev server on http://localhost:4200. Its proxy (proxy.conf.json) sends /bff, /api
 // and the OpenID Connect callbacks to the BFF, so the browser only ever sees one origin.

@@ -51,7 +51,7 @@ playwright-cli screenshot --filename=.playwright-cli/02-signed-in.png
 playwright-cli close
 ```
 
-Screenshots land in `.playwright-cli/` (gitignored); look at them with the Read tool. The UI has only a home page and login/logout so far: no posts screen, and the BFF has no route to Discussions. Post features are tested through the driver.
+Screenshots land in `.playwright-cli/` (gitignored); look at them with the Read tool. Signed in, the home page is the feed: a "New post" textbox and "Post" button on top, the posts below (`app-post-item`, 20 a page) and a "Load more" button while older ones exist. The BFF proxies `/api/posts` to Discussions. The moon/sun button in the toolbar switches the theme (saved in `localStorage` as `forum-theme`).
 
 ## Run (human path)
 

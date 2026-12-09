@@ -1,3 +1,6 @@
+/* Only PrimeNG's tokens here, so light and dark (.app-dark on <html>) both come for free. The one
+   exception: --p-surface-N keeps its number in both themes, so the page background needs a rule
+   per theme. */
 body {
   margin: 0;
   font-family:
@@ -6,4 +9,29 @@ body {
     'Segoe UI',
     sans-serif;
   background: var(--p-surface-50);
+  color: var(--p-text-color);
+}
+
+.app-dark body {
+  background: var(--p-surface-950);
+}
+
+/* Author avatars (post-item.ts picks a tone per author). */
+:root {
+  --avatar-a-bg: #d1fae5;
+  --avatar-a-fg: #047857;
+  --avatar-b-bg: #e0e7ff;
+  --avatar-b-fg: #4338ca;
+  --avatar-c-bg: #fce7f3;
+  --avatar-c-fg: #be185d;
+}
+
+:root.app-dark {
+  color-scheme: dark;
+  --avatar-a-bg: rgba(16, 185, 129, 0.2);
+  --avatar-a-fg: #6ee7b7;
+  --avatar-b-bg: rgba(99, 102, 241, 0.22);
+  --avatar-b-fg: #a5b4fc;
+  --avatar-c-bg: rgba(236, 72, 153, 0.2);
+  --avatar-c-fg: #f9a8d4;
 }

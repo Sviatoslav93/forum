@@ -4,10 +4,11 @@ import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 
 import { AuthService } from '../../core/auth.service';
+import { Feed } from '../../features/posts/feed';
 
 @Component({
   selector: 'app-home',
-  imports: [Button, Card, Message],
+  imports: [Button, Card, Message, Feed],
   template: `
     @if (auth.unavailable()) {
       <p-message severity="warn" styleClass="mb">
@@ -15,12 +16,8 @@ import { AuthService } from '../../core/auth.service';
         moment.
       </p-message>
     }
-    @if (auth.user(); as user) {
-      <p-card header="Welcome back">
-        <p>
-          Signed in as <strong data-testid="user-email">{{ user.email }}</strong>
-        </p>
-      </p-card>
+    @if (auth.user()) {
+      <app-feed />
     } @else {
       <p-card header="Welcome to the Forum">
         <p>Sign in to read and write posts.</p>

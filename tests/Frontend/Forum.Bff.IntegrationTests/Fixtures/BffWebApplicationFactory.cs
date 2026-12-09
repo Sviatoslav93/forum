@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace Forum.Bff.IntegrationTests.Fixtures;
 
@@ -25,6 +26,9 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
 
     // Signs the browser in directly, as if it had come back from the identity provider.
     public const string TestSignInPath = "/test/signin";
+
+    // Every proxied API (Discussions, ...) answers from here, never from the network.
+    public FakeDestination Destination { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -49,6 +53,7 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
             });
 
             services.AddSingleton<IStartupFilter, TestSignInStartupFilter>();
+            services.AddSingleton<IForwarderHttpClientFactory>(Destination);
         });
     }
 
