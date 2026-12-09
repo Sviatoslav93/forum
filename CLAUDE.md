@@ -8,6 +8,29 @@ A .NET microservices forum where logged-in users post messages. Customer support
 
 The full task statement is in [plans/main-task.pdf](plans/main-task.pdf). Read it before designing or implementing features.
 
+## Layout
+
+Projects sit directly under `src/` and `tests/`, with no per-service folder:
+
+```
+src/
+  Forum.AppHost/             Aspire AppHost: wires the services, PostgreSQL, RabbitMQ
+  Forum.Identity.Api/        sign-in (OpenIddict), accounts, blocking
+  Forum.Discussions.Api/     posts
+  Forum.Moderation.Api/      reports and the blocking threshold
+  Frontend/
+    Forum.Bff/               backend-for-frontend: auth, YARP routes to the APIs
+    forum-client/            Angular client, built into Forum.Bff/wwwroot
+  common/                    shared building blocks (below)
+tests/
+  Forum.<Service>.Api.Tests/               unit tests
+  Forum.<Service>.Api.IntegrationTests/    API tests against a PostgreSQL container
+  Forum.Bff.IntegrationTests/
+  common/                    Forum.Testing plus tests of the building blocks
+```
+
+A new service goes in `src/Forum.<Service>.Api/`, and its tests go in `tests/Forum.<Service>.Api.Tests/` and `tests/Forum.<Service>.Api.IntegrationTests/`. Only `Frontend/` groups projects, because the BFF and the Angular client ship together.
+
 Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has `Entity`, `AggregateRoot`, `IDomainEvent` and strongly typed IDs; its README gives the value-object convention (records, no base class). `Forum.BuildingBlocks.Application` has the CQRS command and query handler interfaces, which return `Result<T>`, and `IIntegrationEventConsumer<T>`. `Forum.BuildingBlocks.Messaging` has the outbox, the inbox and RabbitMQ delivery (`AddMessaging`, `AddOutboxDbContext`). `Forum.BuildingBlocks.Api` sets up a service's HTTP API: JWT auth against Identity, `ToProblem` for failed results, OpenAPI (`AddForumApi`, `UseForumApi`). `Forum.Contracts` has `IIntegrationEvent` and the integration events, one folder per publishing context. Integration tests share `tests/common/Forum.Testing` (PostgreSQL container, test tokens, `ForumApiFactory`). Error kinds (`ValidationError`, `ForbiddenError`, `NotFoundError`, `ConflictError`, ...) come from `FunctionalPrimitives.Errors`.
 
 ## Rules
