@@ -23,7 +23,12 @@ public static class FeatureSetup
     // Logged-in users only, for reading too: the forum is for its members.
     public static IEndpointRouteBuilder MapFeatures(this IEndpointRouteBuilder app)
     {
-        app.MapGroup("/api/posts").RequireAuthorization().MapCreatePost().MapListPosts();
+        app.MapGroup("/api/posts")
+            .RequireAuthorization()
+            .WithTags("Posts")
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .MapCreatePost()
+            .MapListPosts();
         return app;
     }
 }

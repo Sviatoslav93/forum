@@ -30,7 +30,9 @@ builder
     .WithReference(discussionsDb)
     .WaitFor(discussionsDb)
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
-    .WaitFor(identity);
+    .WaitFor(identity)
+    // The Scalar API reference (Development only), linked from the dashboard.
+    .WithUrlForEndpoint("http", _ => new ResourceUrlAnnotation { Url = "/scalar", DisplayText = "API reference" });
 
 // Backend-for-frontend: owns the session cookie, signs users in through Identity and will proxy
 // /api/** to the forum services. Port 5200 (launchSettings.json).

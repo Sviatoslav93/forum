@@ -1,5 +1,6 @@
 using Forum.Discussions.Api.Features;
 using Forum.Discussions.Api.Infrastructure.Auth;
+using Forum.Discussions.Api.Infrastructure.Http;
 using Forum.Discussions.Api.Infrastructure.Persistence;
 using Forum.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
@@ -7,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.AddDiscussionsOpenApi();
 builder.AddDiscussionsDb();
 builder.AddDiscussionsAuthentication();
 
@@ -31,6 +33,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapFeatures();
+app.MapDiscussionsOpenApi();
 
 await app.RunAsync();
 

@@ -28,6 +28,8 @@ dotnet csharpier check .                 # verify formatting
 dotnet ef migrations add <Name> --project <proj>
 ```
 
+Building `Forum.Discussions.Api` regenerates its `openapi.json`. Commit it with any endpoint change; CI fails if it is out of date.
+
 ## Build constraints
 
 These are set in `Directory.Build.props` and apply to every project:

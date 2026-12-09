@@ -55,5 +55,9 @@ jobs:
       - name: Build
         run: dotnet build Forum.slnx --no-restore --configuration Release
 
+      # The build regenerates each API's openapi.json; a diff means a changed endpoint without its spec.
+      - name: Check OpenAPI specs are up to date
+        run: git diff --exit-code -- '*openapi.json'
+
       - name: Test
         run: dotnet test Forum.slnx --no-build --configuration Release

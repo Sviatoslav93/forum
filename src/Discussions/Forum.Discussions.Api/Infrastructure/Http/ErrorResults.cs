@@ -1,4 +1,5 @@
 using FunctionalPrimitives.Errors;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Forum.Discussions.Api.Infrastructure.Http;
 
@@ -8,7 +9,7 @@ public static class ErrorResults
     /// A failed result as an RFC 7807 problem response. The first error's kind sets the status; every
     /// error's message is in the detail and in "errors".
     /// </summary>
-    public static IResult ToProblem(this IReadOnlyList<Error> errors)
+    public static ProblemHttpResult ToProblem(this IReadOnlyList<Error> errors)
     {
         ArgumentNullException.ThrowIfNull(errors);
 
