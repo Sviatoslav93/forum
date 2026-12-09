@@ -24,6 +24,7 @@
   <Folder Name="/src/common/">
     <Project Path="src/common/Forum.BuildingBlocks.Application/Forum.BuildingBlocks.Application.csproj" />
     <Project Path="src/common/Forum.BuildingBlocks.Domain/Forum.BuildingBlocks.Domain.csproj" />
+    <Project Path="src/common/Forum.BuildingBlocks.Messaging/Forum.BuildingBlocks.Messaging.csproj" />
     <Project Path="src/common/Forum.Contracts/Forum.Contracts.csproj" />
     <Project Path="src/common/Forum.ServiceDefaults/Forum.ServiceDefaults.csproj" />
   </Folder>
@@ -41,6 +42,7 @@
   </Folder>
   <Folder Name="/tests/common/">
     <Project Path="tests/common/Forum.BuildingBlocks.Domain.Tests/Forum.BuildingBlocks.Domain.Tests.csproj" />
+    <Project Path="tests/common/Forum.BuildingBlocks.Messaging.IntegrationTests/Forum.BuildingBlocks.Messaging.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/tests/Discussions/">
     <Project Path="tests/Discussions/Forum.Discussions.Api.IntegrationTests/Forum.Discussions.Api.IntegrationTests.csproj" />

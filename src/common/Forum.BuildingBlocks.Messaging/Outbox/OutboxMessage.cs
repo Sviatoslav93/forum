@@ -3,11 +3,11 @@ using Forum.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Forum.Discussions.Api.Infrastructure.Outbox;
+namespace Forum.BuildingBlocks.Messaging.Outbox;
 
 /// <summary>
-/// An integration event saved in the same transaction as the change that raised it. A relay (not built yet)
-/// will publish unprocessed messages to the broker and set <see cref="ProcessedAt"/>.
+/// An integration event saved in the same transaction as the change that raised it. <see cref="OutboxRelay{TDbContext}"/>
+/// publishes unprocessed messages to the broker and sets <see cref="ProcessedAt"/>.
 /// </summary>
 public sealed class OutboxMessage
 {
@@ -38,10 +38,11 @@ public sealed class OutboxMessage
     }
 }
 
-internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
+public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
 {
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
         builder.ToTable("outbox_messages");
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).HasColumnName("id").ValueGeneratedNever();
@@ -50,7 +51,7 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(m => m.OccurredAt).HasColumnName("occurred_at");
         builder.Property(m => m.ProcessedAt).HasColumnName("processed_at");
 
-        // What the relay will scan: unpublished messages, oldest first.
+        // What the relay scans: unpublished messages, oldest first.
         builder.HasIndex(m => m.OccurredAt).HasFilter("processed_at IS NULL");
     }
 }

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+
+    <PackageReference Include="Aspire.RabbitMQ.Client" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Forum.BuildingBlocks.Application\Forum.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\Forum.BuildingBlocks.Domain\Forum.BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\Forum.Contracts\Forum.Contracts.csproj" />
+  </ItemGroup>
+</Project>

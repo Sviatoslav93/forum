@@ -14,7 +14,7 @@ builder.AddDiscussionsAuthentication();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddFeatures();
+builder.AddFeatures();
 
 var app = builder.Build();
 

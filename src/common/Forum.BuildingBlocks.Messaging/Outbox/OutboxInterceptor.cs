@@ -2,15 +2,17 @@ using Forum.BuildingBlocks.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Forum.Discussions.Api.Infrastructure.Outbox;
+namespace Forum.BuildingBlocks.Messaging.Outbox;
 
 /// <summary>
 /// The transactional outbox: just before SaveChanges, turns the domain events of tracked aggregates into
 /// outbox messages, so the state change and the events it raised commit (or fail) together. Nothing is
 /// published here; that is the relay's job.
 /// </summary>
-internal sealed class OutboxInterceptor : SaveChangesInterceptor
+public sealed class OutboxInterceptor(IEnumerable<IIntegrationEventMapper> mappers) : SaveChangesInterceptor
 {
+    private readonly IIntegrationEventMapper[] _mappers = [.. mappers];
+
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
         ArgumentNullException.ThrowIfNull(eventData);
@@ -29,7 +31,7 @@ internal sealed class OutboxInterceptor : SaveChangesInterceptor
         return base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    private static void AddOutboxMessages(DbContext? context)
+    private void AddOutboxMessages(DbContext? context)
     {
         if (context is null)
         {
@@ -46,9 +48,12 @@ internal sealed class OutboxInterceptor : SaveChangesInterceptor
         {
             foreach (var domainEvent in aggregate.DomainEvents)
             {
-                if (IntegrationEvents.From(domainEvent) is { } integrationEvent)
+                foreach (var mapper in _mappers)
                 {
-                    context.Add(OutboxMessage.From(integrationEvent));
+                    if (mapper.From(domainEvent) is { } integrationEvent)
+                    {
+                        context.Add(OutboxMessage.From(integrationEvent));
+                    }
                 }
             }
 

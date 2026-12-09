@@ -1,6 +1,6 @@
+using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Discussions.Api.Domain;
 using Forum.Discussions.Api.Domain.Posts;
-using Forum.Discussions.Api.Infrastructure.Outbox;
 using Microsoft.EntityFrameworkCore;
 
 namespace Forum.Discussions.Api.Infrastructure.Persistence;
@@ -17,12 +17,14 @@ public static class DbSetup
         var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' not found.");
 
-        builder.Services.AddDbContext<DiscussionsDbContext>(options =>
-            options
-                // Any explicit transaction must then run inside Database.CreateExecutionStrategy().
-                .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
-                .AddInterceptors(new OutboxInterceptor())
+        builder.Services.AddDbContext<DiscussionsDbContext>(
+            (services, options) =>
+                options
+                    // Any explicit transaction must then run inside Database.CreateExecutionStrategy().
+                    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+                    .AddInterceptors(services.GetRequiredService<OutboxInterceptor>())
         );
+        builder.Services.AddSingleton<IIntegrationEventMapper, DiscussionsIntegrationEvents>();
 
         builder.Services.AddScoped<IPostRepository, PostRepository>();
         builder.Services.AddScoped<IBlockedAuthors, BlockedAuthors>();
