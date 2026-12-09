@@ -63,7 +63,7 @@ These are the only terms all contexts agree on. The shared kernel (`Forum.Contra
 
 ## 4. Moderation context (trust and safety)
 
-This is the core of the task. Read it carefully: most terms here have exact rules.
+This is the core of the task. Read it carefully: most terms here have exact rules. Implemented in `Forum.Moderation.Api`. `ReportStatus.Pending` and `Rejected`, and recording assessments, wait for the optional AI assessment (§5).
 
 ### 4.1 People
 

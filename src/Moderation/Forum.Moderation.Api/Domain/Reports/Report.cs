@@ -1,0 +1,34 @@
+using Forum.BuildingBlocks.Domain;
+
+namespace Forum.Moderation.Api.Domain.Reports;
+
+/// <summary>
+/// One reporter's complaint about one reported user. It cites one of their posts as evidence and gives a
+/// reason. Part of the <see cref="ReportedUser"/> aggregate: it is only created and changed through it.
+/// </summary>
+public sealed class Report : Entity<ReportId>
+{
+    internal Report(ReportId id, UserId reporterId, PostId postId, Reason reason, DateTimeOffset filedAt)
+        : base(id)
+    {
+        ReporterId = reporterId;
+        PostId = postId;
+        Reason = reason;
+        Status = ReportStatus.Valid;
+        FiledAt = filedAt;
+    }
+
+    /// <summary>For EF Core materialization only.</summary>
+    private Report() { }
+
+    public UserId ReporterId { get; private set; }
+
+    /// <summary>The evidence: a post written by the reported user.</summary>
+    public PostId PostId { get; private set; }
+
+    public Reason Reason { get; private set; } = null!;
+
+    public ReportStatus Status { get; private set; }
+
+    public DateTimeOffset FiledAt { get; private set; }
+}
