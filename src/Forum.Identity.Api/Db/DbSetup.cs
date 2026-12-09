@@ -1,3 +1,4 @@
+using Forum.BuildingBlocks.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Forum.Identity.Api.Db;
@@ -15,7 +16,7 @@ public static class DbSetup
         builder.Services.AddDbContext<ForumIdentityDbContext>(options =>
         {
             // Any explicit transaction must then run inside Database.CreateExecutionStrategy().
-            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure());
+            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure().ExcludeRelayPollsFromTraces());
             options.UseOpenIddict();
         });
 

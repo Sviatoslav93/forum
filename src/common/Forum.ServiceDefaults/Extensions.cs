@@ -17,6 +17,12 @@ public static class Extensions
     private const string HealthEndpointPath = "/health";
     private const string AlivenessEndpointPath = "/alive";
 
+    // Npgsql traces every SQL command and reports pool and query metrics under this name.
+    private const string NpgsqlSource = "Npgsql";
+
+    // The outbox relay and the consumer host (Forum.BuildingBlocks.Messaging.MessagingTelemetry).
+    private const string MessagingSource = "Forum.Messaging";
+
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
@@ -45,11 +51,17 @@ public static class Extensions
         builder
             .Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
-                metrics.AddAspNetCoreInstrumentation().AddHttpClientInstrumentation().AddRuntimeInstrumentation()
+                metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddMeter(NpgsqlSource)
             )
             .WithTracing(tracing =>
                 tracing
                     .AddSource(builder.Environment.ApplicationName)
+                    .AddSource(NpgsqlSource)
+                    .AddSource(MessagingSource)
                     .AddAspNetCoreInstrumentation(options =>
                         // Health checks are polled constantly; keep them out of the traces.
                         options.Filter = context =>

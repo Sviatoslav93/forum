@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FunctionalPrimitives;
 using FunctionalPrimitives.Monads.Results;
 using Microsoft.EntityFrameworkCore;
@@ -76,6 +77,18 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
 
     private async Task HandleAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken stoppingToken)
     {
+        // One span for the message, all attempts included, so the consumer's SQL is grouped under it. Its parent
+        // is the RabbitMQ client's delivery span, which continues the publisher's trace.
+        using var activity = MessagingTelemetry.Source.StartActivity(
+            $"{delivery.RoutingKey} process",
+            ActivityKind.Consumer
+        );
+        activity?.SetTag("messaging.system", "rabbitmq");
+        activity?.SetTag("messaging.operation.type", "process");
+        activity?.SetTag("messaging.destination.name", Topology.QueueFor(registry.Service));
+        activity?.SetTag("messaging.rabbitmq.destination.routing_key", delivery.RoutingKey);
+        activity?.SetTag("messaging.message.id", delivery.BasicProperties.MessageId);
+
         for (var attempt = 1; ; attempt++)
         {
             Result<Unit> result;
@@ -88,10 +101,14 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
 #pragma warning restore CA1031
             {
                 LogFailed(exception, delivery.RoutingKey, delivery.BasicProperties.MessageId, attempt, MaxAttempts);
+                activity?.AddException(exception);
                 if (attempt < MaxAttempts && await TryDelayAsync(attempt, stoppingToken))
                 {
                     continue;
                 }
+
+                activity?.SetTag("forum.messaging.attempts", attempt);
+                activity?.SetStatus(ActivityStatusCode.Error, "Handling threw on every attempt");
 
                 // Out of attempts: dead-letter. Shutting down: leave it unacked, so the broker delivers it again.
                 if (!stoppingToken.IsCancellationRequested)
@@ -107,12 +124,15 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
                 return;
             }
 
+            activity?.SetTag("forum.messaging.attempts", attempt);
             if (result.IsSuccess)
             {
+                activity?.SetStatus(ActivityStatusCode.Ok);
                 await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
                 return;
             }
 
+            activity?.SetStatus(ActivityStatusCode.Error, "Rejected and dead-lettered");
             LogRejected(
                 delivery.RoutingKey,
                 delivery.BasicProperties.MessageId,
