@@ -1,40 +1,26 @@
 using System.Reflection;
-using Forum.BuildingBlocks.Messaging;
-using Forum.Discussions.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
-namespace Forum.Discussions.Api.Infrastructure.Http;
+namespace Forum.BuildingBlocks.Api.Http;
 
 // The OpenAPI spec is generated from the endpoints. The build writes it to openapi.json (committed, checked
 // in CI); in Development the service also serves it at /openapi/v1.json, with a Scalar page at /scalar.
-public static class OpenApiSetup
+public static class ForumOpenApi
 {
     private const string BearerScheme = "Bearer";
 
     // At build time the spec generator (GetDocument.Insider) runs Program up to Build(), without the
     // settings Aspire injects. The services must still be registered, or minimal APIs would read handler
     // parameters as the request body; so required settings get placeholders that are never used.
-    private static bool IsBuildTimeGeneration => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+    internal static bool IsBuildTimeGeneration => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 
-    public static WebApplicationBuilder AddDiscussionsOpenApi(this WebApplicationBuilder builder)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        if (IsBuildTimeGeneration)
-        {
-            builder.Configuration.AddInMemoryCollection(
-                new Dictionary<string, string?>
-                {
-                    [$"ConnectionStrings:{DbSetup.ConnectionStringName}"] = "Host=build-time-placeholder",
-                    [$"ConnectionStrings:{MessagingSetup.ConnectionStringName}"] = "amqp://build-time-placeholder",
-                    ["Auth:Authority"] = "http://build-time-placeholder/",
-                }
-            );
-        }
-
-        builder.Services.AddOpenApi(options =>
+    internal static void AddForumOpenApi(this IServiceCollection services, string title, string description) =>
+        services.AddOpenApi(options =>
         {
             // 3.1 rather than the 3.2 default: most client generators do not read 3.2 yet.
             options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
@@ -43,11 +29,9 @@ public static class OpenApiSetup
                 {
                     document.Info = new OpenApiInfo
                     {
-                        Title = "Forum Discussions API",
+                        Title = title,
                         Version = "v1",
-                        Description =
-                            "Posts on the forum. Every endpoint needs an access token from Identity "
-                            + "(audience forum-api).",
+                        Description = description,
                     };
                     document.Components ??= new OpenApiComponents();
                     document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
@@ -81,10 +65,8 @@ public static class OpenApiSetup
                 }
             );
         });
-        return builder;
-    }
 
-    public static WebApplication MapDiscussionsOpenApi(this WebApplication app)
+    public static WebApplication MapForumOpenApi(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
 

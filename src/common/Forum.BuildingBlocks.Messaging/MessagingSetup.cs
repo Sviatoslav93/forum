@@ -4,6 +4,7 @@ using Forum.BuildingBlocks.Messaging.Inbox;
 using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -53,11 +54,40 @@ public static class MessagingSetup
         var registry = new ConsumerRegistry(service);
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(registry);
-        builder.Services.AddSingleton<OutboxInterceptor>();
+        builder.Services.TryAddSingleton<OutboxInterceptor>();
         builder.Services.AddScoped<IntegrationEventDispatcher<TDbContext>>();
         builder.Services.AddHostedService<OutboxRelay<TDbContext>>();
         builder.Services.AddHostedService<RabbitMqConsumerHost<TDbContext>>();
         return new MessagingBuilder(builder.Services, registry);
+    }
+
+    /// <summary>
+    /// Registers the service's DbContext on PostgreSQL (connection string <paramref name="connectionStringName"/>)
+    /// with <see cref="OutboxInterceptor"/>, and <typeparamref name="TMapper"/>, which picks the domain events
+    /// that leave the service. Retries on transient failures are on, so an explicit transaction must run inside
+    /// <c>Database.CreateExecutionStrategy()</c>.
+    /// </summary>
+    public static IHostApplicationBuilder AddOutboxDbContext<TDbContext, TMapper>(
+        this IHostApplicationBuilder builder,
+        string connectionStringName
+    )
+        where TDbContext : DbContext
+        where TMapper : class, IIntegrationEventMapper
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        var connectionString = builder.Configuration.GetConnectionString(connectionStringName)
+            ?? throw new InvalidOperationException($"Connection string '{connectionStringName}' not found.");
+
+        builder.Services.AddDbContext<TDbContext>(
+            (services, options) =>
+                options
+                    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+                    .AddInterceptors(services.GetRequiredService<OutboxInterceptor>())
+        );
+        builder.Services.TryAddSingleton<OutboxInterceptor>();
+        builder.Services.AddSingleton<IIntegrationEventMapper, TMapper>();
+        return builder;
     }
 
     /// <summary>

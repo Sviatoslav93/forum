@@ -1,8 +1,9 @@
 using System.Security.Claims;
+using Forum.BuildingBlocks.Api.Auth;
+using Forum.BuildingBlocks.Api.Http;
 using Forum.BuildingBlocks.Application;
 using Forum.Discussions.Api.Domain.Posts;
 using Forum.Discussions.Api.Infrastructure.Auth;
-using Forum.Discussions.Api.Infrastructure.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Forum.Discussions.Api.Features.CreatePost;

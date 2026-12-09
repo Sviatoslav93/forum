@@ -1,7 +1,8 @@
 using FunctionalPrimitives.Errors;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Forum.Moderation.Api.Infrastructure.Http;
+namespace Forum.BuildingBlocks.Api.Http;
 
 public static class ErrorResults
 {
