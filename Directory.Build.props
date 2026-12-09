@@ -7,6 +7,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <AnalysisMode>Recommended</AnalysisMode>
+    <!-- Keep the Recommended preset for code-quality (CA) rules only. Style (IDE) rules take
+         their severity from .editorconfig, so the editor and the build agree. -->
+    <AnalysisModeStyle>Default</AnalysisModeStyle>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 
     <Deterministic>true</Deterministic>
