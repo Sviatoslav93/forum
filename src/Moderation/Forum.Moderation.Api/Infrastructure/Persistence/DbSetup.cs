@@ -1,8 +1,7 @@
-using Forum.BuildingBlocks.Messaging.Outbox;
+using Forum.BuildingBlocks.Messaging;
 using Forum.Moderation.Api.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
-using Microsoft.EntityFrameworkCore;
 
 namespace Forum.Moderation.Api.Infrastructure.Persistence;
 
@@ -15,17 +14,7 @@ public static class DbSetup
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName)
-            ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' not found.");
-
-        builder.Services.AddDbContext<ModerationDbContext>(
-            (services, options) =>
-                options
-                    // Any explicit transaction must then run inside Database.CreateExecutionStrategy().
-                    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
-                    .AddInterceptors(services.GetRequiredService<OutboxInterceptor>())
-        );
-        builder.Services.AddSingleton<IIntegrationEventMapper, ModerationIntegrationEvents>();
+        builder.AddOutboxDbContext<ModerationDbContext, ModerationIntegrationEvents>(ConnectionStringName);
 
         builder.Services.AddScoped<IReportedUsers, ReportedUsers>();
         builder.Services.AddScoped<IPostSnapshots, PostSnapshots>();

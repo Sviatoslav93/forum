@@ -1,39 +1,29 @@
+using Forum.BuildingBlocks.Api;
+using Forum.BuildingBlocks.Api.Http;
 using Forum.Moderation.Api.Features;
-using Forum.Moderation.Api.Infrastructure.Auth;
-using Forum.Moderation.Api.Infrastructure.Http;
 using Forum.Moderation.Api.Infrastructure.Persistence;
 using Forum.ServiceDefaults;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
-builder.AddModerationOpenApi();
+builder.AddForumApi(
+    new ForumApiDescription(
+        "Forum Moderation API",
+        "Reports about users, and how close each reported user is to being blocked. Every endpoint needs an access token from Identity (audience forum-api).",
+        DbSetup.ConnectionStringName
+    )
+);
 builder.AddModerationDb();
-builder.AddModerationAuthentication();
-
-builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(TimeProvider.System);
 builder.AddFeatures();
 
 var app = builder.Build();
 
 app.MapDefaultEndpoints();
-
-if (app.Environment.IsDevelopment())
-{
-    using var migrationScope = app.Services.CreateScope();
-    await migrationScope.ServiceProvider.GetRequiredService<ModerationDbContext>().Database.MigrateAsync();
-}
-
-app.UseExceptionHandler();
-app.UseStatusCodePages();
-
-app.UseAuthentication();
-app.UseAuthorization();
-
+await app.MigrateInDevelopmentAsync<ModerationDbContext>();
+app.UseForumApi();
 app.MapFeatures();
-app.MapModerationOpenApi();
+app.MapForumOpenApi();
 
 await app.RunAsync();
 

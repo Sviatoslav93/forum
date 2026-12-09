@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Forum.Discussions.Api.IntegrationTests.Fixtures;
+namespace Forum.Testing;
 
 // Access tokens shaped like the identity server's ("sub", "name", audience forum-api), signed with a test
 // key that the factory makes the API trust instead of the identity server's published keys.

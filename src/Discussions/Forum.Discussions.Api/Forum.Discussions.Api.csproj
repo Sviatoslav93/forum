@@ -6,8 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -17,10 +15,10 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Api\Forum.BuildingBlocks.Api.csproj" />
     <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Application\Forum.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Domain\Forum.BuildingBlocks.Domain.csproj" />
     <ProjectReference Include="..\..\common\Forum.BuildingBlocks.Messaging\Forum.BuildingBlocks.Messaging.csproj" />

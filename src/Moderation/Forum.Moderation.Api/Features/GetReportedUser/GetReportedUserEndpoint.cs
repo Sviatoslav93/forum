@@ -1,5 +1,5 @@
+using Forum.BuildingBlocks.Api.Http;
 using Forum.BuildingBlocks.Application;
-using Forum.Moderation.Api.Infrastructure.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Forum.Moderation.Api.Features.GetReportedUser;
