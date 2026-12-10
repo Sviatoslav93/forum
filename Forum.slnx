@@ -3,6 +3,9 @@
     <File Path="docs/architecture.excalidraw" />
     <File Path="docs/glossary.md" />
   </Folder>
+  <Folder Name="/test-cases/">
+    <File Path="test-cases/smoke-tests.md" />
+  </Folder>
   <Folder Name="/solution-items/">
     <File Path=".config/dotnet-tools.json" />
     <File Path=".csharpierrc.json" />

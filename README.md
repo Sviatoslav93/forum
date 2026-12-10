@@ -190,6 +190,8 @@ The rules of the task have tests at each level:
 | Concurrent reports count exactly | `ReportsApiTests`: 10 reporters in parallel → a count of 10 and exactly one outbox event |
 | With AI assessment, only valid reports count | `ReportAssessmentTests` (pending doesn't count; the 5th valid assessment reaches the threshold once; a rejected report still blocks a second report), `ReportSubmittedConsumerTests`, `LanguageModelReportAssessorTests` (bad or injected answers aren't verdicts), `AssessedReportsApiTests` (five violations → one threshold event; four and one rejected → none) |
 
+Before each release, run the manual [smoke tests](test-cases/smoke-tests.md) against the running app: sign-up and sign-in, posting, reporting, and blocking after five reports.
+
 ## Run it
 
 ```bash
