@@ -89,15 +89,18 @@ public sealed class ThrowingEventConsumer(ReceivedEvents received) : IIntegratio
 /// <summary>A host with the messaging building block, a fresh database, and a service name of its own.</summary>
 public sealed class TestMessaging : IAsyncDisposable
 {
-    private TestMessaging(IHost host, string service)
+    private TestMessaging(IHost host, string service, string database)
     {
         Host = host;
         Service = service;
+        Database = database;
     }
 
     public IHost Host { get; }
 
     public string Service { get; }
+
+    public string Database { get; }
 
     public IServiceProvider Services => Host.Services;
 
@@ -105,16 +108,17 @@ public sealed class TestMessaging : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(broker);
         var service = $"test-{Guid.NewGuid():N}";
+        var database = service.Replace('-', '_');
         var connectionString = new NpgsqlConnectionStringBuilder(broker.Postgres.GetConnectionString())
         {
-            Database = service.Replace('-', '_'),
+            Database = database,
         }.ConnectionString;
 
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration[$"ConnectionStrings:{MessagingSetup.ConnectionStringName}"] =
             broker.RabbitMq.GetConnectionString();
         builder.Services.AddDbContext<TestDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+            options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure().ExcludeRelayPollsFromTraces())
         );
         builder.Services.AddSingleton<ReceivedEvents>();
         builder
@@ -130,7 +134,7 @@ public sealed class TestMessaging : IAsyncDisposable
             await scope.ServiceProvider.GetRequiredService<TestDbContext>().Database.EnsureCreatedAsync();
         }
 
-        return new TestMessaging(host, service);
+        return new TestMessaging(host, service, database);
     }
 
     public ReceivedEvents Received => Services.GetRequiredService<ReceivedEvents>();

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +16,15 @@ namespace Forum.BuildingBlocks.Messaging.Outbox;
 /// the confirm and the commit publishes a message again, which the consumers' inbox absorbs.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Messages are published as mandatory. One that no queue is bound for comes back from the broker and stays
 /// in the outbox, to be tried again. So an event is not lost when its consumer has not declared its queue yet,
 /// for example on the first start, or before the consuming service exists.
+/// </para>
+/// <para>
+/// A poll that finds nothing leaves no trace. A batch is traced as one <see cref="MessagingTelemetry.OutboxPublish"/>
+/// span, the root of a trace that the broker carries on to the consumers.
+/// </para>
 /// </remarks>
 public sealed partial class OutboxRelay<TDbContext>(
     IServiceProvider services,
@@ -76,6 +83,9 @@ public sealed partial class OutboxRelay<TDbContext>(
                 async ct =>
                 {
                     db.ChangeTracker.Clear();
+
+                    // Most polls find nothing. Their SQL stays out of the traces; a batch gets a span of its own.
+                    using var untraced = MessagingTelemetry.SuppressSqlTracing();
                     await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
                     // SKIP LOCKED: several instances of a service can relay side by side without
@@ -92,19 +102,38 @@ public sealed partial class OutboxRelay<TDbContext>(
                         )
                         .ToListAsync(ct);
 
-                    var published = 0;
-                    foreach (var message in batch)
+                    if (batch.Count == 0)
                     {
-                        if (await TryPublishAsync(channel, message, ct))
-                        {
-                            message.ProcessedAt = clock.GetUtcNow();
-                            published++;
-                        }
+                        return 0;
                     }
 
-                    await db.SaveChangesAsync(ct);
-                    await transaction.CommitAsync(ct);
-                    return published;
+                    untraced.Dispose();
+                    using var activity = MessagingTelemetry.Source.StartActivity(MessagingTelemetry.OutboxPublish);
+                    activity?.SetTag("messaging.system", "rabbitmq");
+                    activity?.SetTag("messaging.batch.message_count", batch.Count);
+
+                    try
+                    {
+                        var published = 0;
+                        foreach (var message in batch)
+                        {
+                            if (await TryPublishAsync(channel, message, ct))
+                            {
+                                message.ProcessedAt = clock.GetUtcNow();
+                                published++;
+                            }
+                        }
+
+                        await db.SaveChangesAsync(ct);
+                        await transaction.CommitAsync(ct);
+                        activity?.SetTag("forum.outbox.published_count", published);
+                        return published;
+                    }
+                    catch (Exception exception)
+                    {
+                        activity?.AddException(exception).SetStatus(ActivityStatusCode.Error);
+                        throw;
+                    }
                 },
                 cancellationToken
             );

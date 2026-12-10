@@ -82,7 +82,7 @@ public static class MessagingSetup
         builder.Services.AddDbContext<TDbContext>(
             (services, options) =>
                 options
-                    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure())
+                    .UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure().ExcludeRelayPollsFromTraces())
                     .AddInterceptors(services.GetRequiredService<OutboxInterceptor>())
         );
         builder.Services.TryAddSingleton<OutboxInterceptor>();
