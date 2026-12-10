@@ -30,6 +30,14 @@ Non-functional assumptions for the target design:
 - **Events, not calls, between services.** Each service keeps local copies (read models) of the facts it needs from others: Moderation keeps `PostSnapshot`s and blocked users, and Discussions keeps blocked authors. The cost is eventual consistency, which is acceptable for every rule above.
 - **At-least-once delivery with idempotent consumers.** A transactional outbox in every publisher and an inbox in every consumer give effectively-once processing without distributed transactions.
 
+### Bounded contexts, entities and events
+
+The prototype as an event-storming map. Each dashed box is a bounded context with what it owns: commands in blue, aggregates and entities in yellow, domain events in orange, local read models in green. The thick arrows between contexts are integration events on the broker (`forum.events`), relayed from the publisher's outbox and taken in through the consumer's inbox.
+
+![Event-storming map: Discussions publishes PostCreated to Moderation's post snapshots; Moderation's ReportedUser aggregate, holding Report entities and the ReportingPolicy, raises ReportFiled, ReportAssessed and ThresholdReached; ReportFiled loops back through the broker to the AI assessment; UserReportThresholdReached goes to Identity, which blocks the Account and publishes UserBlocked to the blocked-user read models in Discussions and Moderation](event-storming.svg)
+
+The cycle: a post becomes evidence in Moderation, reports pile up on the `ReportedUser`, the fifth distinct valid reporter makes it raise `ThresholdReached` exactly once, Identity blocks the account, and `UserBlocked` closes the loop by stopping that user from posting and reporting. `ReportFiled` goes out to the broker and comes back into Moderation itself, so the slow LLM call happens outside the request that files the report.
+
 ## 3. Services and responsibilities
 
 ```mermaid
