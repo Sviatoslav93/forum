@@ -19,11 +19,11 @@ public sealed class ModerationWebApplicationFactory(string containerConnectionSt
     )
 {
     /// <summary>A post by this author, as Moderation learns about it: through PostCreated.</summary>
-    public async Task<Guid> PostByAsync(Guid authorId, string content = "Buy cheap pills")
+    public async Task<Guid> PostByAsync(Guid authorId, string content = "Buy cheap pills", string? authorName = null)
     {
         var postId = Guid.CreateVersion7();
         var now = DateTimeOffset.UtcNow;
-        await DeliverAsync(new PostCreated(Guid.CreateVersion7(), now, postId, authorId, content, now));
+        await DeliverAsync(new PostCreated(Guid.CreateVersion7(), now, postId, authorId, content, now, authorName));
         return postId;
     }
 

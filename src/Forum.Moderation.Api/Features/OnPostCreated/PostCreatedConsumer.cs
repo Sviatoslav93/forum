@@ -22,7 +22,8 @@ public sealed class PostCreatedConsumer(IPostSnapshots postSnapshots) : IIntegra
                 PostId.From(integrationEvent.PostId),
                 UserId.From(integrationEvent.AuthorId),
                 integrationEvent.Content,
-                integrationEvent.CreatedAt
+                integrationEvent.CreatedAt,
+                integrationEvent.AuthorName
             ),
             cancellationToken
         );

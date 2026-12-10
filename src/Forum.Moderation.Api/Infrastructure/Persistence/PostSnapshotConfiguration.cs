@@ -23,6 +23,8 @@ internal sealed class PostSnapshotConfiguration : IEntityTypeConfiguration<PostS
             .HasColumnName("author_id")
             .HasConversion(id => id.Value, value => UserId.From(value));
 
+        // Up to Discussions' AuthorName.MaxLength. Null for snapshots taken before PostCreated carried it.
+        builder.Property(s => s.AuthorName).HasColumnName("author_name").HasMaxLength(256);
         builder.Property(s => s.Content).HasColumnName("content");
         builder.Property(s => s.CreatedAt).HasColumnName("created_at");
     }

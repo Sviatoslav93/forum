@@ -12,6 +12,7 @@ namespace Forum.Discussions.Api.IntegrationTests;
 public sealed class PostsApiTests(PostgresContainerFixture postgres) : IAsyncLifetime
 {
     private static readonly Uri Posts = new("/api/posts", UriKind.Relative);
+    private static readonly Uri MyPostCount = new("/api/posts/mine/count", UriKind.Relative);
 
     private DiscussionsWebApplicationFactory _factory = null!;
 
@@ -72,7 +73,7 @@ public sealed class PostsApiTests(PostgresContainerFixture postgres) : IAsyncLif
     public async Task CreatePost_Valid_SavesPostCreatedToTheOutbox()
     {
         var alice = Guid.NewGuid();
-        var client = _factory.CreateClientFor(alice);
+        var client = _factory.CreateClientFor(alice, "alice@forum.test");
 
         var response = await client.PostAsJsonAsync(Posts, new { content = "Hello, forum!" });
         var created = (await response.Content.ReadFromJsonAsync<CreatedPost>())!;
@@ -84,6 +85,7 @@ public sealed class PostsApiTests(PostgresContainerFixture postgres) : IAsyncLif
         payload.EventId.ShouldBe(message.Id);
         payload.PostId.ShouldBe(created.Id);
         payload.AuthorId.ShouldBe(alice);
+        payload.AuthorName.ShouldBe("alice@forum.test");
         payload.Content.ShouldBe("Hello, forum!");
         payload.OccurredAt.ShouldBe(message.OccurredAt);
     }
@@ -146,6 +148,28 @@ public sealed class PostsApiTests(PostgresContainerFixture postgres) : IAsyncLif
         // The blocked author's earlier post stays visible.
         var page = (await aliceClient.GetFromJsonAsync<PostsPage>(Posts))!;
         page.Items.Select(p => p.Content).ShouldBe(["Bob is fine", "Before the block"]);
+    }
+
+    [Fact]
+    public async Task CountMyPosts_CountsOnlyTheCallersPosts()
+    {
+        var alice = _factory.CreateClientFor(Guid.NewGuid(), "alice@forum.test");
+        var bob = _factory.CreateClientFor(Guid.NewGuid(), "bob@forum.test");
+        foreach (var n in Enumerable.Range(1, 3))
+        {
+            (await alice.PostAsJsonAsync(Posts, new { content = $"Alice {n}" })).EnsureSuccessStatusCode();
+        }
+        (await bob.PostAsJsonAsync(Posts, new { content = "Bob" })).EnsureSuccessStatusCode();
+
+        (await alice.GetFromJsonAsync<PostCount>(MyPostCount))!.Count.ShouldBe(3);
+        (await bob.GetFromJsonAsync<PostCount>(MyPostCount))!.Count.ShouldBe(1);
+        (await _factory.CreateClientFor(Guid.NewGuid()).GetFromJsonAsync<PostCount>(MyPostCount))!.Count.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task CountMyPosts_WithoutToken_Returns401()
+    {
+        (await _factory.CreateClient().GetAsync(MyPostCount)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -216,6 +240,8 @@ public sealed class PostsApiTests(PostgresContainerFixture postgres) : IAsyncLif
     }
 
     private sealed record CreatedPost(Guid Id);
+
+    private sealed record PostCount(int Count);
 
     private sealed record PostsPage(List<PostItem> Items, Guid? NextCursor);
 

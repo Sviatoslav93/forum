@@ -1,0 +1,1168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account UI · Forum design</title>
+    <!--
+      Static mockup of the account page (/account): the signed-in user's account, their standing toward the
+      blocking threshold, and two tabs of reports: the ones they submitted and the ones about them.
+      Same conventions as design/feed: PrimeNG Aura (emerald) imitated in plain CSS, class names name the
+      PrimeNG component, light and dark themes via the "app-dark" class on <html>.
+
+      Privacy rules the design follows:
+      - A report about me never shows who submitted it, nor their free-text reason (it can give them away).
+        It shows the category, status, the cited post (my own), the AI verdict and the date.
+      - A report I submitted shows everything I wrote, plus the verdict.
+    -->
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem('forum-theme');
+        } catch {
+          // no storage: follow the system setting
+        }
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('app-dark', dark);
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --primary: #10b981;
+        --primary-hover: #059669;
+        --primary-text: #ffffff;
+        --primary-link: #059669;
+        --primary-soft: #ecfdf5;
+        --focus-ring: rgba(16, 185, 129, 0.25);
+        --page-bg: #f1f5f9;
+        --ground-bg: #f8fafc;
+        --content-bg: #ffffff;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --text: #334155;
+        --text-strong: #0f172a;
+        --muted: #64748b;
+        --quote-bg: #f8fafc;
+        --error-bg: #fef2f2;
+        --error-border: #fecaca;
+        --error-text: #b91c1c;
+        --error-solid: #ef4444;
+        --warn-bg: #fefce8;
+        --warn-border: #fef08a;
+        --warn-text: #a16207;
+        --warn-solid: #eab308;
+        --success-bg: #f0fdf4;
+        --success-border: #bbf7d0;
+        --success-text: #15803d;
+        --info-bg: #eff6ff;
+        --info-border: #bfdbfe;
+        --info-text: #1d4ed8;
+        --neutral-bg: #f1f5f9;
+        --neutral-text: #475569;
+        --avatar-a-bg: #d1fae5;
+        --avatar-a-fg: #047857;
+        --avatar-b-bg: #e0e7ff;
+        --avatar-b-fg: #4338ca;
+        --avatar-c-bg: #fce7f3;
+        --avatar-c-fg: #be185d;
+        --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+        --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.1);
+        --skeleton: #e2e8f0;
+        --skeleton-shine: #f1f5f9;
+        --meter-empty: #e2e8f0;
+        --radius: 6px;
+        --radius-lg: 12px;
+      }
+      :root.app-dark {
+        color-scheme: dark;
+        --primary: #34d399;
+        --primary-hover: #6ee7b7;
+        --primary-text: #09090b;
+        --primary-link: #34d399;
+        --primary-soft: rgba(52, 211, 153, 0.12);
+        --focus-ring: rgba(52, 211, 153, 0.3);
+        --page-bg: #000000;
+        --ground-bg: #09090b;
+        --content-bg: #18181b;
+        --border: #3f3f46;
+        --border-strong: #52525b;
+        --text: #d4d4d8;
+        --text-strong: #fafafa;
+        --muted: #a1a1aa;
+        --quote-bg: #09090b;
+        --error-bg: rgba(239, 68, 68, 0.12);
+        --error-border: rgba(239, 68, 68, 0.36);
+        --error-text: #fca5a5;
+        --error-solid: #f87171;
+        --warn-bg: rgba(234, 179, 8, 0.12);
+        --warn-border: rgba(234, 179, 8, 0.36);
+        --warn-text: #fde047;
+        --warn-solid: #facc15;
+        --success-bg: rgba(34, 197, 94, 0.12);
+        --success-border: rgba(34, 197, 94, 0.36);
+        --success-text: #86efac;
+        --info-bg: rgba(59, 130, 246, 0.14);
+        --info-border: rgba(59, 130, 246, 0.36);
+        --info-text: #93c5fd;
+        --neutral-bg: #27272a;
+        --neutral-text: #d4d4d8;
+        --avatar-a-bg: rgba(16, 185, 129, 0.2);
+        --avatar-a-fg: #6ee7b7;
+        --avatar-b-bg: rgba(99, 102, 241, 0.22);
+        --avatar-b-fg: #a5b4fc;
+        --avatar-c-bg: rgba(236, 72, 153, 0.2);
+        --avatar-c-fg: #f9a8d4;
+        --shadow: 0 0 0 1px #27272a;
+        --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.6);
+        --skeleton: #27272a;
+        --skeleton-shine: #3f3f46;
+        --meter-empty: #3f3f46;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background: var(--page-bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      code {
+        font-size: 12px;
+      }
+      .page-header {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 32px 24px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      .page-header h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        color: var(--text-strong);
+      }
+      .page-header p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .page-header .theme-toggle {
+        border: 1px solid var(--border-strong);
+        color: var(--text);
+      }
+      .states {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 16px 24px 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(540px, 1fr));
+        gap: 24px;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      figcaption strong {
+        color: var(--text-strong);
+      }
+      .frame {
+        background: var(--ground-bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+      }
+
+      /* p-toolbar */
+      .p-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--content-bg);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 16px;
+      }
+      .brand {
+        font-weight: 700;
+        font-size: 18px;
+        color: var(--text-strong);
+      }
+      .toolbar-end {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+      }
+      /* The email becomes a link to /account (routerLink, routerLinkActive="active"). */
+      .account-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border-radius: var(--radius);
+        color: var(--muted);
+        text-decoration: none;
+      }
+      .account-link:hover {
+        background: var(--neutral-bg);
+        color: var(--text-strong);
+      }
+      .account-link.active {
+        background: var(--primary-soft);
+        color: var(--primary-link);
+        font-weight: 600;
+      }
+      .account-link .p-avatar {
+        width: 22px;
+        height: 22px;
+        font-size: 10px;
+      }
+      main {
+        padding: 20px 16px 24px;
+        max-width: 48rem;
+        margin: 0 auto;
+      }
+      .back {
+        display: inline-block;
+        font-size: 13px;
+        color: var(--primary-link);
+        text-decoration: none;
+        margin-bottom: 8px;
+      }
+      h2.page-title {
+        margin: 0 0 14px;
+        font-size: 20px;
+        color: var(--text-strong);
+      }
+
+      /* p-button */
+      .p-button {
+        font: inherit;
+        border: 1px solid var(--primary);
+        background: var(--primary);
+        color: var(--primary-text);
+        border-radius: var(--radius);
+        padding: 7px 14px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .p-button.text {
+        background: transparent;
+        border-color: transparent;
+        color: var(--primary-link);
+      }
+      .p-button.text.secondary {
+        color: var(--muted);
+      }
+      .p-button.icon {
+        padding: 2px 6px;
+        font-size: 12px;
+      }
+      .theme-toggle {
+        padding: 4px 8px;
+        font-size: 16px;
+        line-height: 1;
+      }
+      .theme-toggle::before {
+        content: '☾';
+      }
+      .app-dark .theme-toggle::before {
+        content: '☀';
+      }
+
+      /* p-card */
+      .p-card {
+        background: var(--content-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .p-card h3 {
+        margin: 0 0 12px;
+        font-size: 15px;
+        color: var(--text-strong);
+      }
+
+      /* account summary */
+      .identity {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .identity .email {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--text-strong);
+        overflow-wrap: anywhere;
+      }
+      .p-avatar {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        background: var(--avatar-a-bg);
+        color: var(--avatar-a-fg);
+      }
+      .p-avatar.xl {
+        width: 48px;
+        height: 48px;
+        font-size: 16px;
+      }
+      .p-avatar.b {
+        background: var(--avatar-b-bg);
+        color: var(--avatar-b-fg);
+      }
+      .p-avatar.c {
+        background: var(--avatar-c-bg);
+        color: var(--avatar-c-fg);
+      }
+      dl.facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 24px;
+        margin: 0;
+      }
+      dl.facts div {
+        min-width: 0;
+      }
+      dl.facts dt {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      dl.facts dd {
+        margin: 2px 0 0;
+        color: var(--text-strong);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+      }
+      .mono {
+        font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* p-tag */
+      .p-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 4px 8px;
+        border-radius: var(--radius);
+        white-space: nowrap;
+      }
+      .p-tag.success {
+        background: var(--success-bg);
+        color: var(--success-text);
+      }
+      .p-tag.danger {
+        background: var(--error-bg);
+        color: var(--error-text);
+      }
+      .p-tag.warn {
+        background: var(--warn-bg);
+        color: var(--warn-text);
+      }
+      .p-tag.info {
+        background: var(--info-bg);
+        color: var(--info-text);
+      }
+      .p-tag.secondary {
+        background: var(--neutral-bg);
+        color: var(--neutral-text);
+      }
+
+      /* standing: p-meter-group, one segment per report the threshold needs */
+      .standing-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .standing-head h3 {
+        margin: 0;
+      }
+      .p-metergroup {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+      }
+      .p-metergroup span {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--meter-empty);
+      }
+      .p-metergroup span.valid {
+        background: var(--warn-solid);
+      }
+      .p-metergroup span.pending {
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--meter-empty) 0 4px,
+          var(--border-strong) 4px 8px
+        );
+      }
+      .p-metergroup.blocked span.valid {
+        background: var(--error-solid);
+      }
+      .meter-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .standing-text {
+        margin: 10px 0 0;
+        color: var(--text);
+      }
+
+      /* p-tabs */
+      .p-tabs {
+        background: var(--content-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .p-tablist {
+        display: flex;
+        border-bottom: 1px solid var(--border);
+        padding: 0 8px;
+      }
+      .p-tab {
+        font: inherit;
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -1px;
+        padding: 12px 12px 10px;
+        color: var(--muted);
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .p-tab.active {
+        color: var(--primary-link);
+        border-bottom-color: var(--primary);
+      }
+      .p-badge {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 10px;
+        background: var(--neutral-bg);
+        color: var(--neutral-text);
+        font-size: 11px;
+        display: inline-grid;
+        place-items: center;
+      }
+      .p-tab.active .p-badge {
+        background: var(--primary);
+        color: var(--primary-text);
+      }
+
+      /* report list */
+      .report-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .report-list > li + li {
+        border-top: 1px solid var(--border);
+      }
+      .report {
+        padding: 14px 16px;
+      }
+      .report-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .report-head .who {
+        font-weight: 600;
+        color: var(--text-strong);
+      }
+      .report-head time {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .label {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 10px 0 2px;
+      }
+      blockquote.evidence {
+        margin: 0;
+        padding: 8px 10px;
+        background: var(--quote-bg);
+        border-left: 3px solid var(--border-strong);
+        border-radius: 0 var(--radius) var(--radius) 0;
+        color: var(--text);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .reason {
+        margin: 0;
+        color: var(--text);
+        overflow-wrap: anywhere;
+      }
+      .verdict {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: var(--radius);
+        border: 1px solid;
+        font-size: 13px;
+      }
+      .verdict.violates {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--text);
+      }
+      .verdict.clean {
+        background: var(--neutral-bg);
+        border-color: var(--border);
+        color: var(--text);
+      }
+      .verdict strong {
+        color: var(--text-strong);
+      }
+      .verdict .meta {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .waiting {
+        margin-top: 10px;
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      /* p-message */
+      .p-message {
+        border: 1px solid;
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        margin-bottom: 16px;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .p-message.error {
+        background: var(--error-bg);
+        border-color: var(--error-border);
+        color: var(--error-text);
+      }
+      .p-message.warn {
+        background: var(--warn-bg);
+        border-color: var(--warn-border);
+        color: var(--warn-text);
+      }
+      .p-message.inline {
+        margin: 14px 16px;
+      }
+      .p-message .grow {
+        flex: 1;
+      }
+
+      /* empty */
+      .empty {
+        text-align: center;
+        padding: 32px 16px;
+        color: var(--muted);
+      }
+      .empty strong {
+        display: block;
+        color: var(--text-strong);
+        margin-bottom: 4px;
+      }
+
+      /* p-skeleton */
+      .p-skeleton {
+        background: linear-gradient(90deg, var(--skeleton) 0, var(--skeleton-shine) 50%, var(--skeleton) 100%);
+        background-size: 200% 100%;
+        animation: shimmer 1.4s infinite;
+        border-radius: var(--radius);
+      }
+      @keyframes shimmer {
+        to {
+          background-position: -200% 0;
+        }
+      }
+      .sk-line {
+        height: 10px;
+        margin: 6px 0;
+      }
+      .sk-circle {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        flex: none;
+      }
+
+      /* p-toast */
+      .p-toast {
+        margin: -8px 0 12px auto;
+        width: 220px;
+        background: linear-gradient(var(--success-bg), var(--success-bg)), var(--content-bg);
+        border: 1px solid var(--success-border);
+        color: var(--success-text);
+        border-radius: var(--radius);
+        padding: 8px 12px;
+        box-shadow: var(--shadow-raised);
+        font-size: 13px;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <h1>Account UI: states</h1>
+        <p>
+          Static mockup for the account page (<code>/account</code>). Styled after PrimeNG Aura; class names name the
+          PrimeNG component. The threshold is 5 here, as configured by default; the meter takes its length from
+          <code>blockThreshold</code>.
+        </p>
+      </div>
+      <button class="p-button text theme-toggle" aria-label="Switch theme"></button>
+    </header>
+
+    <div class="states">
+      <!-- 1. Reports I submitted -->
+      <figure>
+        <figcaption>
+          <strong>1. Good standing, "Reports I submitted".</strong> The email in the toolbar links here
+          (<code>routerLinkActive</code>). Each report shows its status in plain words: <em>In review</em> (Pending),
+          <em>Upheld</em> (Valid), <em>Not upheld</em> (Rejected), and the AI verdict when there is one.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#" aria-current="page"><span class="p-avatar">al</span>alice@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <a class="back" href="#">← Back to the feed</a>
+            <h2 class="page-title">My account</h2>
+
+            <section class="p-card" aria-labelledby="acc1">
+              <div class="identity">
+                <span class="p-avatar xl">al</span>
+                <div>
+                  <div class="email" id="acc1">alice@forum.test</div>
+                  <span class="p-tag success">● Active</span>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd>12</dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:58</dd></div>
+                <div>
+                  <dt>User ID</dt>
+                  <dd><span class="mono" title="7f3c9a2e-1b4d-4e8a-9c1f-2d5b6a7e8f90">7f3c9a2e-1b4d-4e8a-9c1f-2d5b6a7e8f90</span><button class="p-button text secondary icon" aria-label="Copy user ID">⧉</button></dd>
+                </div>
+              </dl>
+            </section>
+
+            <section class="p-card" aria-labelledby="st1">
+              <div class="standing-head">
+                <h3 id="st1">Your standing</h3>
+                <span class="p-tag success">Good standing</span>
+              </div>
+              <div class="p-metergroup" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-label="Reports that count against you">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="meter-labels"><span>0 of 5 reports count against you</span><span>Blocked at 5</span></div>
+            </section>
+
+            <div class="p-tabs">
+              <div class="p-tablist" role="tablist">
+                <button class="p-tab active" role="tab" aria-selected="true">Reports I submitted <span class="p-badge">3</span></button>
+                <button class="p-tab" role="tab" aria-selected="false">Reports about me <span class="p-badge">0</span></button>
+              </div>
+              <ul class="report-list" role="tabpanel">
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag info">In review</span>
+                    <span class="who">You reported dave@forum.test</span>
+                    <span class="p-tag secondary">Harassment</span>
+                    <time title="10 Dec 2026, 10:56">2m</time>
+                  </div>
+                  <div class="label">Their post</div>
+                  <blockquote class="evidence">Nobody asked for your opinion, go back to where you came from.</blockquote>
+                  <div class="label">Your reason</div>
+                  <p class="reason">Telling someone to leave because of where they're from.</p>
+                  <div class="waiting"><span class="spinner"></span>Checking the post against the forum rules. This usually takes a few seconds.</div>
+                </li>
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag warn">Upheld</span>
+                    <span class="who">You reported spam@forum.test</span>
+                    <span class="p-tag secondary">Spam</span>
+                    <time title="9 Dec 2026, 18:02">9 Dec</time>
+                  </div>
+                  <div class="label">Their post</div>
+                  <blockquote class="evidence">BUY CHEAP WATCHES!!! visit cheap-watches.example now, 90% off, limited offer</blockquote>
+                  <div class="label">Your reason</div>
+                  <p class="reason">Advertising, posted in every thread.</p>
+                  <div class="verdict violates">
+                    <strong>Breaks R3 · No spam or advertising.</strong> Unsolicited promotion of a product with a link.
+                    <span class="meta">Assessed 9 Dec 2026, 18:02 · rules v1</span>
+                  </div>
+                </li>
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag secondary">Not upheld</span>
+                    <span class="who">You reported bob@forum.test</span>
+                    <span class="p-tag secondary">Other</span>
+                    <time title="8 Dec 2026, 09:14">8 Dec</time>
+                  </div>
+                  <div class="label">Their post</div>
+                  <blockquote class="evidence">Honestly I think tabs are better than spaces and I won't change my mind.</blockquote>
+                  <div class="label">Your reason</div>
+                  <p class="reason">This is just wrong and annoying.</p>
+                  <div class="verdict clean">
+                    <strong>Doesn't break a forum rule.</strong> A strong opinion about code style; disagreement is allowed.
+                    <span class="meta">Assessed 8 Dec 2026, 09:14 · rules v1 · This report still uses up your one report about this user.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 2. Reports about me, at risk -->
+      <figure>
+        <figcaption>
+          <strong>2. At risk, "Reports about me".</strong> 3 of 5 count, 1 is in review (hatched segment). Reports about
+          me show no reporter and no reason text, only the category, the cited post (mine), the status and the verdict.
+          The tag turns <em>At risk</em> once 60% of the threshold counts.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#" aria-current="page"><span class="p-avatar c">da</span>dave@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <a class="back" href="#">← Back to the feed</a>
+            <h2 class="page-title">My account</h2>
+
+            <section class="p-card">
+              <div class="identity">
+                <span class="p-avatar xl c">da</span>
+                <div>
+                  <div class="email">dave@forum.test</div>
+                  <span class="p-tag success">● Active</span>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd>31</dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:40</dd></div>
+              </dl>
+            </section>
+
+            <section class="p-card">
+              <div class="standing-head">
+                <h3>Your standing</h3>
+                <span class="p-tag warn">At risk</span>
+              </div>
+              <div class="p-metergroup" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="3">
+                <span class="valid"></span><span class="valid"></span><span class="valid"></span><span class="pending"></span><span></span>
+              </div>
+              <div class="meter-labels"><span>3 of 5 reports count against you · 1 in review</span><span>Blocked at 5</span></div>
+              <p class="standing-text">
+                When reports from 5 different people are upheld, your account is blocked and you can no longer post or
+                report. Read the <a href="#" style="color: var(--primary-link)">forum rules</a>.
+              </p>
+            </section>
+
+            <div class="p-tabs">
+              <div class="p-tablist" role="tablist">
+                <button class="p-tab" role="tab" aria-selected="false">Reports I submitted <span class="p-badge">0</span></button>
+                <button class="p-tab active" role="tab" aria-selected="true">Reports about me <span class="p-badge">5</span></button>
+              </div>
+              <ul class="report-list" role="tabpanel">
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag info">In review</span>
+                    <span class="p-tag secondary">Harassment</span>
+                    <time title="10 Dec 2026, 10:56">2m</time>
+                  </div>
+                  <div class="label">Your post</div>
+                  <blockquote class="evidence">Nobody asked for your opinion, go back to where you came from.</blockquote>
+                </li>
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag danger">Counts against you</span>
+                    <span class="p-tag secondary">Harassment</span>
+                    <time title="10 Dec 2026, 09:30">1h</time>
+                  </div>
+                  <div class="label">Your post</div>
+                  <blockquote class="evidence">Nobody asked for your opinion, go back to where you came from.</blockquote>
+                  <div class="verdict violates">
+                    <strong>Breaks R1 · No harassment or personal attacks.</strong> Tells another member to leave, with a demeaning tone.
+                    <span class="meta">Assessed 10 Dec 2026, 09:30 · rules v1</span>
+                  </div>
+                </li>
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag danger">Counts against you</span>
+                    <span class="p-tag secondary">HateSpeech</span>
+                    <time title="9 Dec 2026, 21:10">9 Dec</time>
+                  </div>
+                  <div class="label">Your post</div>
+                  <blockquote class="evidence">Nobody asked for your opinion, go back to where you came from.</blockquote>
+                  <div class="verdict violates">
+                    <strong>Breaks R1 · No harassment or personal attacks.</strong> Demeaning remark aimed at another member.
+                    <span class="meta">Assessed 9 Dec 2026, 21:10 · rules v1</span>
+                  </div>
+                </li>
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag secondary">Not upheld</span>
+                    <span class="p-tag secondary">Spam</span>
+                    <time title="8 Dec 2026, 14:00">8 Dec</time>
+                  </div>
+                  <div class="label">Your post</div>
+                  <blockquote class="evidence">Has anyone benchmarked the new release on ARM?</blockquote>
+                  <div class="verdict clean">
+                    <strong>Doesn't break a forum rule.</strong> An on-topic question; nothing promotional. It doesn't count.
+                    <span class="meta">Assessed 8 Dec 2026, 14:00 · rules v1</span>
+                  </div>
+                </li>
+              </ul>
+              <p class="note" style="padding: 0 16px 14px">… one more row (Counts against you), scroll.</p>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 3. Blocked -->
+      <figure>
+        <figcaption>
+          <strong>3. Blocked.</strong> Status from Moderation's blocked-users copy. The meter is full and red. The banner
+          says what still works. Both tabs stay readable.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#" aria-current="page"><span class="p-avatar b">sp</span>spam@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <h2 class="page-title">My account</h2>
+            <div class="p-message error" role="alert">
+              <span class="grow"><strong>Your account is blocked.</strong><br />Reports from 5 people were upheld on 9 Dec 2026. You can still read the forum, but you can't post or report.</span>
+            </div>
+            <section class="p-card">
+              <div class="identity">
+                <span class="p-avatar xl b">sp</span>
+                <div>
+                  <div class="email">spam@forum.test</div>
+                  <span class="p-tag danger">● Blocked since 9 Dec 2026</span>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd>48</dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:20</dd></div>
+              </dl>
+            </section>
+            <section class="p-card">
+              <div class="standing-head">
+                <h3>Your standing</h3>
+                <span class="p-tag danger">Blocked</span>
+              </div>
+              <div class="p-metergroup blocked" role="meter" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
+                <span class="valid"></span><span class="valid"></span><span class="valid"></span><span class="valid"></span><span class="valid"></span>
+              </div>
+              <div class="meter-labels"><span>5 of 5 reports count against you</span><span>Threshold reached 9 Dec 2026, 18:05</span></div>
+            </section>
+            <div class="p-tabs">
+              <div class="p-tablist" role="tablist">
+                <button class="p-tab" role="tab">Reports I submitted <span class="p-badge">0</span></button>
+                <button class="p-tab active" role="tab">Reports about me <span class="p-badge">5</span></button>
+              </div>
+              <p class="note" style="padding: 0 16px 14px">… five rows as in state 2.</p>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 4. Empty -->
+      <figure>
+        <figcaption>
+          <strong>4. Nothing yet.</strong> A new user: <code>/api/reports/me</code> answers 200 with zero counts and no
+          reports (not the support endpoint's 404), shown as an empty state. Same for the other tab.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#" aria-current="page"><span class="p-avatar">er</span>erin@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <h2 class="page-title">My account</h2>
+            <section class="p-card">
+              <div class="identity">
+                <span class="p-avatar xl">er</span>
+                <div>
+                  <div class="email">erin@forum.test</div>
+                  <span class="p-tag success">● Active</span>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd>0</dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:58</dd></div>
+              </dl>
+            </section>
+            <section class="p-card">
+              <div class="standing-head">
+                <h3>Your standing</h3>
+                <span class="p-tag success">Good standing</span>
+              </div>
+              <div class="p-metergroup"><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="meter-labels"><span>0 of 5 reports count against you</span><span>Blocked at 5</span></div>
+            </section>
+            <div class="p-tabs">
+              <div class="p-tablist" role="tablist">
+                <button class="p-tab" role="tab">Reports I submitted <span class="p-badge">0</span></button>
+                <button class="p-tab active" role="tab">Reports about me <span class="p-badge">0</span></button>
+              </div>
+              <div class="empty"><strong>Nobody has reported you</strong>Keep it friendly.</div>
+            </div>
+            <p class="note">"Reports I submitted", empty: <em>You haven't reported anyone.</em> Use ⋯ → Report on a post that breaks the rules.</p>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 5. Loading -->
+      <figure>
+        <figcaption>
+          <strong>5. Loading.</strong> The email and ID come from the session (<code>/bff/user</code>) at once. Status,
+          post count, standing and reports show <code>p-skeleton</code> until their calls answer.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#"><span class="p-avatar">al</span>alice@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main aria-busy="true">
+            <h2 class="page-title">My account</h2>
+            <section class="p-card">
+              <div class="identity">
+                <span class="p-avatar xl">al</span>
+                <div style="flex: 1">
+                  <div class="email">alice@forum.test</div>
+                  <div class="p-skeleton sk-line" style="width: 70px; height: 20px"></div>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd><span class="p-skeleton sk-line" style="width: 30px"></span></dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:58</dd></div>
+              </dl>
+            </section>
+            <section class="p-card">
+              <div class="p-skeleton sk-line" style="width: 30%; height: 14px"></div>
+              <div class="p-skeleton sk-line" style="height: 8px; margin-top: 12px"></div>
+              <div class="p-skeleton sk-line" style="width: 50%"></div>
+            </section>
+            <div class="p-tabs">
+              <div class="p-tablist"><button class="p-tab active">Reports I submitted</button><button class="p-tab">Reports about me</button></div>
+              <div class="report"><div class="p-skeleton sk-line" style="width: 40%"></div><div class="p-skeleton sk-line" style="width: 90%; height: 28px"></div></div>
+              <div class="report"><div class="p-skeleton sk-line" style="width: 35%"></div><div class="p-skeleton sk-line" style="width: 80%; height: 28px"></div></div>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 6. Partial error -->
+      <figure>
+        <figcaption>
+          <strong>6. Moderation can't be reached.</strong> Each part fails on its own: the account card still shows
+          what it has, the standing and reports show a retry. A 5xx or network error; 404 is state 4.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#"><span class="p-avatar">al</span>alice@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <h2 class="page-title">My account</h2>
+            <section class="p-card">
+              <div class="identity">
+                <span class="p-avatar xl">al</span>
+                <div>
+                  <div class="email">alice@forum.test</div>
+                  <span class="p-tag secondary">Status unknown</span>
+                </div>
+              </div>
+              <dl class="facts">
+                <div><dt>Posts</dt><dd>12</dd></div>
+                <div><dt>Signed in until</dt><dd>10 Dec 2026, 11:58</dd></div>
+              </dl>
+            </section>
+            <div class="p-message warn" role="alert">
+              <span class="grow">We can't load your standing and reports right now.</span>
+              <button class="p-button text" style="padding: 0 6px">Try again</button>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 7. Assessment off -->
+      <figure>
+        <figcaption>
+          <strong>7. AI assessment off.</strong> (<code>Moderation:Assessment:Enabled=false</code>, the default in tests.)
+          Every report is Valid at once and has no verdict, so no verdict box and no "In review".
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link active" href="#"><span class="p-avatar">al</span>alice@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <div class="p-tabs">
+              <div class="p-tablist" role="tablist">
+                <button class="p-tab active" role="tab">Reports I submitted <span class="p-badge">1</span></button>
+                <button class="p-tab" role="tab">Reports about me <span class="p-badge">0</span></button>
+              </div>
+              <ul class="report-list">
+                <li class="report">
+                  <div class="report-head">
+                    <span class="p-tag warn">Upheld</span>
+                    <span class="who">You reported spam@forum.test</span>
+                    <span class="p-tag secondary">Spam</span>
+                    <time>5m</time>
+                  </div>
+                  <div class="label">Their post</div>
+                  <blockquote class="evidence">BUY CHEAP WATCHES!!! visit cheap-watches.example now</blockquote>
+                  <div class="label">Your reason</div>
+                  <p class="reason">Advertising.</p>
+                </li>
+              </ul>
+            </div>
+          </main>
+        </div>
+      </figure>
+
+      <!-- 8. Entry point -->
+      <figure>
+        <figcaption>
+          <strong>8. Getting there.</strong> On the feed, the email in the toolbar is a link to <code>/account</code> with a
+          small avatar. After a report is sent, the toast links to the report on the account page.
+        </figcaption>
+        <div class="frame">
+          <div class="p-toolbar">
+            <span class="brand">Forum</span>
+            <span class="toolbar-end">
+              <button class="p-button text secondary theme-toggle" aria-label="Switch theme"></button>
+              <a class="account-link" href="#"><span class="p-avatar">al</span>alice@forum.test</a>
+              <button class="p-button text secondary">Log out</button>
+            </span>
+          </div>
+          <main>
+            <div class="p-toast">✓ Report sent. <a href="#" style="color: inherit; font-weight: 600">See its status</a></div>
+            <p class="note">Hover: the link gets the neutral background. On the account page it is highlighted (state 1).</p>
+          </main>
+        </div>
+      </figure>
+    </div>
+    <script>
+      const root = document.documentElement;
+      const label = () => (root.classList.contains('app-dark') ? 'Switch to light theme' : 'Switch to dark theme');
+      const buttons = document.querySelectorAll('.theme-toggle');
+      const sync = () => buttons.forEach((b) => b.setAttribute('aria-label', label()));
+      buttons.forEach((b) =>
+        b.addEventListener('click', () => {
+          const dark = root.classList.toggle('app-dark');
+          try {
+            localStorage.setItem('forum-theme', dark ? 'dark' : 'light');
+          } catch {
+            // no storage
+          }
+          sync();
+        }),
+      );
+      sync();
+    </script>
+  </body>
+</html>

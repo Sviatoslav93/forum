@@ -4,7 +4,9 @@ using Forum.Contracts.Discussions;
 using Forum.Contracts.Identity;
 using Forum.Moderation.Api.Domain.Reports;
 using Forum.Moderation.Api.Features.AssessReport;
+using Forum.Moderation.Api.Features.GetMyStanding;
 using Forum.Moderation.Api.Features.GetReportedUser;
+using Forum.Moderation.Api.Features.ListMySubmittedReports;
 using Forum.Moderation.Api.Features.OnPostCreated;
 using Forum.Moderation.Api.Features.OnUserBlocked;
 using Forum.Moderation.Api.Features.SubmitReport;
@@ -34,6 +36,11 @@ public static class FeatureSetup
 
         builder.Services.AddScoped<ICommandHandler<SubmitReportCommand, ReportId>, SubmitReportHandler>();
         builder.Services.AddScoped<IQueryHandler<GetReportedUserQuery, ReportedUserView>, GetReportedUserHandler>();
+        builder.Services.AddScoped<IQueryHandler<GetMyStandingQuery, MyStandingView>, GetMyStandingHandler>();
+        builder.Services.AddScoped<
+            IQueryHandler<ListMySubmittedReportsQuery, SubmittedReportsView>,
+            ListMySubmittedReportsHandler
+        >();
 
         // Publishes UserReportThresholdReached (and ReportSubmitted, with assessment on) from the outbox; consumes
         // PostCreated and UserBlocked (and its own ReportSubmitted, with assessment on) from the queue "moderation".
@@ -58,7 +65,9 @@ public static class FeatureSetup
             .WithTags("Reports")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .MapSubmitReport()
-            .MapGetReportedUser();
+            .MapGetReportedUser()
+            .MapGetMyStanding()
+            .MapListMySubmittedReports();
         return app;
     }
 }

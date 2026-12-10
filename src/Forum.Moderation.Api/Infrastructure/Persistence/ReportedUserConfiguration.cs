@@ -100,5 +100,8 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
         // The rule "one report per reporter and reported user", once more in the database: whatever the
         // application does, a duplicate can't be stored.
         builder.HasIndex(ReportedUserId, nameof(Report.ReporterId)).IsUnique();
+
+        // The reports a user submitted (their account page): the index above leads with the reported user.
+        builder.HasIndex(r => r.ReporterId);
     }
 }

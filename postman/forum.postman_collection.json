@@ -1335,6 +1335,28 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "Count my posts",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts/mine/count"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"shape is { count }\", () => pm.expect(body).to.have.all.keys(\"count\"));",
+                      "pm.test(\"counts at least this run's posts\", () => pm.expect(body.count).to.be.at.least(2));"
+                    ]
+                  }
+                }
+              ]
             }
           ]
         },
@@ -1990,6 +2012,28 @@
                     ]
                   }
                 },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Count my posts without a token → 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{discussionsUrl}}/api/posts/mine/count",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
                 {
                   "listen": "test",
                   "script": {
@@ -2825,6 +2869,79 @@
           ]
         },
         {
+          "name": "Reports: my account",
+          "description": "The account page's reads, always about the token's user: their standing with the reports about them, and the reports they submitted (including the one from 'Reports: happy path').",
+          "item": [
+            {
+              "name": "My standing and reports about me",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200, even if nobody reported me\", () => pm.response.to.have.status(200));",
+                      "const body = pm.response.json();",
+                      "pm.test(\"shape\", () => pm.expect(body).to.have.all.keys(\"blocked\", \"blockedAt\", \"validReporterCount\", \"pendingCount\", \"blockThreshold\", \"thresholdReachedAt\", \"reports\"));",
+                      "pm.test(\"threshold is 5\", () => pm.expect(body.blockThreshold).to.eql(5));",
+                      "pm.test(\"blockedAt only when blocked\", () => pm.expect(body.blockedAt === null).to.eql(!body.blocked));",
+                      "const count = (s) => body.reports.filter((r) => r.status === s).length;",
+                      "pm.test(\"counts are the Valid and Pending reports\", () => {",
+                      "  pm.expect(body.validReporterCount).to.eql(count('Valid'));",
+                      "  pm.expect(body.pendingCount).to.eql(count('Pending'));",
+                      "});",
+                      "pm.test(\"a report never shows its reporter or their reason\", () => body.reports.forEach((r) => pm.expect(r).to.have.all.keys(\"id\", \"category\", \"status\", \"submittedAt\", \"post\", \"assessment\")));",
+                      "pm.test(\"newest first\", () => {",
+                      "  const times = body.reports.map((r) => r.submittedAt);",
+                      "  pm.expect(times).to.eql([...times].sort().reverse());",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reports I submitted",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/submitted"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                      "const items = pm.response.json().items;",
+                      "pm.test(\"is a list\", () => pm.expect(items).to.be.an('array'));",
+                      "pm.test(\"item shape\", () => items.forEach((r) => {",
+                      "  pm.expect(r).to.have.all.keys(\"id\", \"reportedUser\", \"category\", \"text\", \"status\", \"submittedAt\", \"post\", \"assessment\");",
+                      "  pm.expect(r.reportedUser).to.have.all.keys(\"id\", \"name\");",
+                      "  pm.expect(r.post).to.have.all.keys(\"id\", \"excerpt\");",
+                      "}));",
+                      "const other = pm.collectionVariables.get('otherAuthorId');",
+                      "if (other) {",
+                      "  pm.test(\"includes the report about the other author\", () => pm.expect(items.map((r) => r.reportedUser.id)).to.include(other));",
+                      "}",
+                      "pm.test(\"newest first\", () => {",
+                      "  const times = items.map((r) => r.submittedAt);",
+                      "  pm.expect(times).to.eql([...times].sort().reverse());",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "Reports: validation",
           "item": [
             {
@@ -3153,6 +3270,50 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{moderationUrl}}/api/reports/users/00000000-0000-7000-8000-000000000001",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "My standing without a token → 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/me",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status 401\", () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reports I submitted without a token → 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{moderationUrl}}/api/reports/submitted",
                 "auth": {
                   "type": "noauth"
                 }

@@ -6,7 +6,7 @@ import { App } from './app';
 import { AuthService } from './core/auth.service';
 
 describe('App', () => {
-  function render(user: { email: string; expiresAt: string } | null) {
+  function render(user: { id: string; email: string; expiresAt: string } | null) {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -20,11 +20,21 @@ describe('App', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  const alice = { id: 'alice-id', email: 'alice@forum.test', expiresAt: '2030-01-01T00:00:00Z' };
+
   it('shows the signed-in user and a logout button', () => {
-    const page = render({ email: 'alice@forum.test', expiresAt: '2030-01-01T00:00:00Z' });
+    const page = render(alice);
 
     expect(page.textContent).toContain('alice@forum.test');
     expect(page.textContent).toContain('Log out');
+  });
+
+  it("links the signed-in user's email to their account page", () => {
+    const page = render(alice);
+
+    const link = page.querySelector<HTMLAnchorElement>('a.account-link');
+    expect(link?.getAttribute('href')).toBe('/account');
+    expect(link?.textContent).toContain('alice@forum.test');
   });
 
   it('shows login and register buttons when signed out', () => {

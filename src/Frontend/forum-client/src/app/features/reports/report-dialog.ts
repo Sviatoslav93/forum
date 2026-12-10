@@ -175,7 +175,7 @@ export class ReportDialog {
       this.messages.add({
         severity: 'success',
         summary: 'Report sent',
-        detail: `Your report about ${cited.authorName} was recorded and will be reviewed.`,
+        detail: `Your report about ${cited.authorName} was recorded. Follow it under My account.`,
         life: 4000,
       });
       this.sending.set(false);

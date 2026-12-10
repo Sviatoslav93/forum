@@ -23,7 +23,8 @@ internal sealed class DiscussionsIntegrationEvents : IIntegrationEventMapper
                 PostId: e.PostId.Value,
                 AuthorId: e.AuthorId.Value,
                 Content: e.Content.Value,
-                CreatedAt: e.CreatedAt
+                CreatedAt: e.CreatedAt,
+                AuthorName: e.AuthorName.Value
             ),
             _ => null,
         };
