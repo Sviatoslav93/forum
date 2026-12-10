@@ -23,13 +23,13 @@ public sealed class ReportAssessmentTests
     private readonly UserId _frank = UserId.From(Guid.NewGuid());
 
     [Fact]
-    public void FileReport_AssessedPolicy_ReportIsPending_AndDoesNotCount()
+    public void SubmitReport_AssessedPolicy_ReportIsPending_AndDoesNotCount()
     {
         var frank = ReportedUser.Start(_frank);
         var alice = NewUser();
         var post = PostBy(_frank);
 
-        var filed = frank.FileReport(alice, post, Insult, Assessed, Now);
+        var submitted = frank.SubmitReport(alice, post, Insult, Assessed, Now);
 
         var report = frank.Reports.ShouldHaveSingleItem();
         report.Status.ShouldBe(ReportStatus.Pending);
@@ -37,11 +37,11 @@ public sealed class ReportAssessmentTests
         frank.ValidReporterCount.ShouldBe(0);
         frank
             .DomainEvents.ShouldHaveSingleItem()
-            .ShouldBe(new ReportFiled(filed.Value, alice, _frank, post.PostId, ReportStatus.Pending));
+            .ShouldBe(new ReportSubmitted(submitted.Value, alice, _frank, post.PostId, ReportStatus.Pending));
     }
 
     [Fact]
-    public void FileReport_FivePendingReports_DoNotReachTheThreshold()
+    public void SubmitReport_FivePendingReports_DoNotReachTheThreshold()
     {
         var (frank, _) = ReportedBy(5);
 
@@ -80,14 +80,14 @@ public sealed class ReportAssessmentTests
     }
 
     [Fact]
-    public void FileReport_AfterARejectedReport_IsStillADuplicate()
+    public void SubmitReport_AfterARejectedReport_IsStillADuplicate()
     {
         var frank = ReportedUser.Start(_frank);
         var alice = NewUser();
-        var first = frank.FileReport(alice, PostBy(_frank), Insult, Assessed, Now).Value;
+        var first = frank.SubmitReport(alice, PostBy(_frank), Insult, Assessed, Now).Value;
         frank.RecordAssessment(first, DoesNotViolate, Assessed).IsSuccess.ShouldBeTrue();
 
-        var second = frank.FileReport(alice, PostBy(_frank), Insult, Assessed, Now);
+        var second = frank.SubmitReport(alice, PostBy(_frank), Insult, Assessed, Now);
 
         second.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
         frank.Reports.ShouldHaveSingleItem();
@@ -163,7 +163,7 @@ public sealed class ReportAssessmentTests
         var reports = new List<ReportId>();
         for (var i = 0; i < reporters; i++)
         {
-            reports.Add(frank.FileReport(NewUser(), PostBy(_frank), Insult, Assessed, Now).Value);
+            reports.Add(frank.SubmitReport(NewUser(), PostBy(_frank), Insult, Assessed, Now).Value);
         }
 
         return (frank, reports);

@@ -12,7 +12,7 @@ internal sealed class FakeReportedUsers : IReportedUsers
     /// <summary>How many of the next saves lose to a concurrent save.</summary>
     public int ConflictsToSimulate { get; set; }
 
-    /// <summary>Run before each save; a test uses it to file a competing report first.</summary>
+    /// <summary>Run before each save; a test uses it to submit a competing report first.</summary>
     public Action<FakeReportedUsers>? BeforeSave { get; set; }
 
     public int SaveAttempts { get; private set; }

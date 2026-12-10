@@ -12,13 +12,13 @@
           "Reports"
         ],
         "summary": "Report the author of a post",
-        "description": "Files a report by the token's user about the author of the cited post. category: Spam, Harassment, HateSpeech or Other; text: 1-500 characters. A user can report another user only once, whatever post they cite: a second report is 409. 404 if Moderation does not know the post (yet). 403 if the reporter is blocked.",
-        "operationId": "FileReport",
+        "description": "Submits a report by the token's user about the author of the cited post. category: Spam, Harassment, HateSpeech or Other; text: 1-500 characters. A user can report another user only once, whatever post they cite: a second report is 409. 404 if Moderation does not know the post (yet). 403 if the reporter is blocked.",
+        "operationId": "SubmitReport",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FileReportRequest"
+                "$ref": "#/components/schemas/SubmitReportRequest"
               }
             }
           },
@@ -30,7 +30,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FileReportResponse"
+                  "$ref": "#/components/schemas/SubmitReportResponse"
                 }
               }
             }
@@ -185,47 +185,6 @@
           }
         }
       },
-      "FileReportRequest": {
-        "required": [
-          "postId",
-          "category",
-          "text"
-        ],
-        "type": "object",
-        "properties": {
-          "postId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "uuid"
-          },
-          "category": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "text": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "FileReportResponse": {
-        "required": [
-          "id"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -325,7 +284,7 @@
           "category",
           "text",
           "status",
-          "filedAt",
+          "submittedAt",
           "assessment"
         ],
         "type": "object",
@@ -347,7 +306,7 @@
           "status": {
             "type": "string"
           },
-          "filedAt": {
+          "submittedAt": {
             "type": "string",
             "format": "date-time"
           },
@@ -360,6 +319,47 @@
                 "$ref": "#/components/schemas/AssessmentView"
               }
             ]
+          }
+        }
+      },
+      "SubmitReportRequest": {
+        "required": [
+          "postId",
+          "category",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "postId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SubmitReportResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

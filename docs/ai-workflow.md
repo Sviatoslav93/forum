@@ -12,7 +12,7 @@ The agent is set up through files in the repository, so the setup is reviewed an
 |------|-------------------------|
 | [CLAUDE.md](../CLAUDE.md) | Standing instructions: DDD, TDD, CQRS and event-driven design; `Result` instead of exceptions for user errors; where shared code goes; build constraints (warnings are errors); package rules; the git workflow; the commands to build, test and format. |
 | [.claude/settings.json](../.claude/settings.json) | Hooks: CSharpier formats every C# file the agent edits; at the end of a session the plan file is renamed to `plans/YYYY-MM-DD-<slug>.md`. Plugins: C# and TypeScript language servers, Aspire, feature-dev, code-simplifier. |
-| [.claude/skills/run-forum](../.claude/skills/run-forum/SKILL.md) | Lets the agent start the whole system, sign in as a demo user, create posts, file reports and watch a user get blocked, so it can check its change in the running app and not only in tests. |
+| [.claude/skills/run-forum](../.claude/skills/run-forum/SKILL.md) | Lets the agent start the whole system, sign in as a demo user, create posts, submit reports and watch a user get blocked, so it can check its change in the running app and not only in tests. |
 | [.claude/skills/update-postman](../.claude/skills/update-postman/SKILL.md) | Keeps the Postman collection in step with the APIs after an endpoint change. |
 | `dotnet-inspect`, `playwright-cli` skills | Look up real NuGet package versions and APIs instead of guessing them; drive the Angular UI in a browser. |
 | Aspire MCP server | Read the running resources, logs and traces of the AppHost. |
@@ -45,7 +45,7 @@ The same plan fixed the scope ("Out of scope: forum posts, reports, blocking, re
 
 > - **Evidence check.** Moderation checks the cited post against its local `PostSnapshot`, built from `PostCreated`. It makes no synchronous call to Discussions.
 > - **Messaging.** A new `src/common/Forum.BuildingBlocks.Messaging` on `Aspire.RabbitMQ.Client`. No MassTransit or Wolverine.
-> - **AI assessment stays out.** Every report is `Valid` when filed.
+> - **AI assessment stays out.** Every report is `Valid` when submitted.
 > - **Four stacked PRs**, merged in order. Every PR is test-first, passes `dotnet csharpier check .`, builds, and passes its tests.
 
 ## How the work was reviewed and validated

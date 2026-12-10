@@ -27,7 +27,7 @@ public sealed record ReportView(
     string Category,
     string Text,
     string Status,
-    DateTimeOffset FiledAt,
+    DateTimeOffset SubmittedAt,
     AssessmentView? Assessment
 );
 

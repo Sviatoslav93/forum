@@ -4,13 +4,13 @@ using Forum.Contracts.Discussions;
 using Forum.Contracts.Identity;
 using Forum.Moderation.Api.Domain.Reports;
 using Forum.Moderation.Api.Features.AssessReport;
-using Forum.Moderation.Api.Features.FileReport;
 using Forum.Moderation.Api.Features.GetReportedUser;
 using Forum.Moderation.Api.Features.OnPostCreated;
 using Forum.Moderation.Api.Features.OnUserBlocked;
+using Forum.Moderation.Api.Features.SubmitReport;
 using Forum.Moderation.Api.Infrastructure.Assessors;
 using Forum.Moderation.Api.Infrastructure.Persistence;
-using ReportFiled = Forum.Contracts.Moderation.ReportFiled;
+using ReportSubmitted = Forum.Contracts.Moderation.ReportSubmitted;
 
 namespace Forum.Moderation.Api.Features;
 
@@ -32,11 +32,11 @@ public static class FeatureSetup
             policy.IsSuccess ? policy.Value : throw new InvalidOperationException(policy.Errors[0].Message)
         );
 
-        builder.Services.AddScoped<ICommandHandler<FileReportCommand, ReportId>, FileReportHandler>();
+        builder.Services.AddScoped<ICommandHandler<SubmitReportCommand, ReportId>, SubmitReportHandler>();
         builder.Services.AddScoped<IQueryHandler<GetReportedUserQuery, ReportedUserView>, GetReportedUserHandler>();
 
-        // Publishes UserReportThresholdReached (and ReportFiled, with assessment on) from the outbox; consumes
-        // PostCreated and UserBlocked (and its own ReportFiled, with assessment on) from the queue "moderation".
+        // Publishes UserReportThresholdReached (and ReportSubmitted, with assessment on) from the outbox; consumes
+        // PostCreated and UserBlocked (and its own ReportSubmitted, with assessment on) from the queue "moderation".
         var messaging = builder
             .AddMessaging<ModerationDbContext>("moderation")
             .Consume<PostCreated, PostCreatedConsumer>()
@@ -44,7 +44,7 @@ public static class FeatureSetup
         if (assessReports)
         {
             builder.AddReportAssessor();
-            messaging.Consume<ReportFiled, ReportFiledConsumer>();
+            messaging.Consume<ReportSubmitted, ReportSubmittedConsumer>();
         }
 
         return builder;
@@ -57,7 +57,7 @@ public static class FeatureSetup
             .RequireAuthorization()
             .WithTags("Reports")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .MapFileReport()
+            .MapSubmitReport()
             .MapGetReportedUser();
         return app;
     }

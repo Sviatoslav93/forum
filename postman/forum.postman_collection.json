@@ -2687,7 +2687,7 @@
               ]
             },
             {
-              "name": "File a report about the author",
+              "name": "Submit a report about the author",
               "request": {
                 "method": "POST",
                 "header": [
@@ -3112,7 +3112,7 @@
           "name": "Reports: authentication",
           "item": [
             {
-              "name": "File without a token → 401",
+              "name": "Submit without a token → 401",
               "request": {
                 "method": "POST",
                 "header": [

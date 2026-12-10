@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { httpStatus, problemMessage } from '../../core/problem';
 
-// Mirrors Forum.Moderation.Api's openapi.json (FileReport), reached through the BFF.
+// Mirrors Forum.Moderation.Api's openapi.json (SubmitReport), reached through the BFF.
 export type ReasonCategory = 'Spam' | 'Harassment' | 'HateSpeech' | 'Other';
 
 export const REASON_CATEGORIES: readonly { value: ReasonCategory; label: string }[] = [
@@ -17,13 +17,13 @@ export const REASON_CATEGORIES: readonly { value: ReasonCategory; label: string 
 // Same rule as Moderation's Reason: 1-500 characters, not only whitespace.
 export const MAX_REASON_LENGTH = 500;
 
-export interface FileReportRequest {
+export interface SubmitReportRequest {
   postId: string;
   category: ReasonCategory;
   text: string;
 }
 
-export interface FileReportResponse {
+export interface SubmitReportResponse {
   id: string;
 }
 
@@ -55,7 +55,7 @@ export function reportErrorMessage(error: unknown): string {
 export class ReportsApi {
   private readonly http = inject(HttpClient);
 
-  file(request: FileReportRequest): Observable<FileReportResponse> {
-    return this.http.post<FileReportResponse>('/api/reports', request);
+  submit(request: SubmitReportRequest): Observable<SubmitReportResponse> {
+    return this.http.post<SubmitReportResponse>('/api/reports', request);
   }
 }

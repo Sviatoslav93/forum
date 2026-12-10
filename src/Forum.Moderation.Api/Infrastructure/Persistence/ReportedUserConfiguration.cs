@@ -95,7 +95,7 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
                 assessment.Property(x => x.AssessedAt).HasColumnName("assessed_at");
             }
         );
-        builder.Property(r => r.FiledAt).HasColumnName("filed_at");
+        builder.Property(r => r.SubmittedAt).HasColumnName("submitted_at");
 
         // The rule "one report per reporter and reported user", once more in the database: whatever the
         // application does, a duplicate can't be stored.

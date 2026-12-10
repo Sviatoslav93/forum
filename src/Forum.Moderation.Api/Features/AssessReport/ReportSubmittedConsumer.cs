@@ -5,12 +5,12 @@ using Forum.Moderation.Api.Domain.Reports;
 using FunctionalPrimitives;
 using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
-using ReportFiled = Forum.Contracts.Moderation.ReportFiled;
+using ReportSubmitted = Forum.Contracts.Moderation.ReportSubmitted;
 
 namespace Forum.Moderation.Api.Features.AssessReport;
 
 /// <summary>
-/// A pending report was filed: ask the assessor whether the cited post breaks a forum rule, and record the
+/// A pending report was submitted: ask the assessor whether the cited post breaks a forum rule, and record the
 /// verdict, which makes the report valid or rejected. A valid report may reach the blocking threshold.
 /// </summary>
 /// <remarks>
@@ -18,17 +18,17 @@ namespace Forum.Moderation.Api.Features.AssessReport;
 /// the report stays pending. An unusable verdict is a failed result and is dead-lettered at once: asking the
 /// same model the same question again would give the same answer. Either way nobody is blocked on a guess.
 /// </remarks>
-public sealed class ReportFiledConsumer(
+public sealed class ReportSubmittedConsumer(
     IReportedUsers reportedUsers,
     IPostSnapshots postSnapshots,
     IReportAssessor assessor,
     ReportingPolicy policy
-) : IIntegrationEventConsumer<ReportFiled>
+) : IIntegrationEventConsumer<ReportSubmitted>
 {
-    /// <summary>As in FileReportHandler: other reports about the same user may be saved at the same time.</summary>
+    /// <summary>As in SubmitReportHandler: other reports about the same user may be saved at the same time.</summary>
     public const int MaxAttempts = 10;
 
-    public async Task<Result<Unit>> HandleAsync(ReportFiled integrationEvent, CancellationToken cancellationToken)
+    public async Task<Result<Unit>> HandleAsync(ReportSubmitted integrationEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(integrationEvent);
 

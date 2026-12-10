@@ -69,7 +69,7 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
-| **Reporter** | `Report.ReporterId` | The logged-in user who files a report. Always taken from the token, never from the request body. | "complainant", "flagger" |
+| **Reporter** | `Report.ReporterId` | The logged-in user who submits a report. Always taken from the token, never from the request body. | "complainant", "flagger" |
 | **Reported user** | `ReportedUser` (aggregate) | The user a report is about. **Reports are about users, not posts.** | "offender", "accused", "target" |
 | **Distinct reporter** | `ValidReporterCount` | One counted reporter. A reporter counts once per reported user, however many posts the reported user has. | "unique report" |
 
@@ -78,20 +78,20 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
 | **Report** | `Report` (entity in `ReportedUser`) | One reporter's complaint about one reported user. It cites one post as evidence and gives a reason. | "flag", "complaint", "ticket" |
-| **File** (a report) | `ReportedUser.FileReport(...)`, `FileReport` (command) | Submit a report. | "create a report", "raise", "flag" |
+| **Submit** (a report) | `ReportedUser.SubmitReport(...)`, `SubmitReport` (command) | A reporter sends a report about a user, citing one of that user's posts and giving a reason. | "file", "create a report", "raise", "flag" |
 | **Evidence** | `Report.PostId` + `PostSnapshot` | The post a report cites. It **must be written by the reported user**. | "reported post" (the post is not what is reported) |
-| **Reason** | `Reason` (value object) | Why the reporter files the report: a category plus text of 1–500 characters. Required. | "comment", "description" |
+| **Reason** | `Reason` (value object) | Why the reporter submits the report: a category plus text of 1–500 characters. Required. | "comment", "description" |
 | **Reason category** | `ReasonCategory` | `Spam`, `Harassment`, `HateSpeech`, `Other`. | "type" |
-| **Duplicate report** | `Error.Conflict` from `FileReport` | A second report from the same reporter about the same reported user, **whatever post it cites**. Rejected, and it does not change the count. | "repeat report" |
-| **Self-report** | `Error.Validation` from `FileReport` | A report where reporter and reported user are the same. Not allowed. | |
+| **Duplicate report** | `Error.Conflict` from `SubmitReport` | A second report from the same reporter about the same reported user, **whatever post it cites**. Rejected, and it does not change the count. | "repeat report" |
+| **Self-report** | `Error.Validation` from `SubmitReport` | A report where reporter and reported user are the same. Not allowed. | |
 
 ### 4.3 Report lifecycle
 
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
 | **Report status** | `ReportStatus` | `Pending`, `Valid` or `Rejected`. | "state" |
-| **Pending** | `ReportStatus.Pending` | Filed, waiting for assessment. Does not count. Only used when AI moderation is on. | "new", "open" |
-| **Valid** | `ReportStatus.Valid` | Counts toward the blocking threshold. Without AI moderation, every filed report is valid immediately. | "approved", "accepted" |
+| **Pending** | `ReportStatus.Pending` | Submitted, waiting for assessment. Does not count. Only used when AI moderation is on. | "new", "open" |
+| **Valid** | `ReportStatus.Valid` | Counts toward the blocking threshold. Without AI moderation, every submitted report is valid immediately. | "approved", "accepted" |
 | **Rejected** ⚠️ | `ReportStatus.Rejected` | Assessed as not breaking any forum rule. Does not count. **It still uses up the reporter's one report** for that user (assumption A8 in the README). Not the same as a *duplicate report*, which is never stored. | "invalid", "declined" |
 | **Record assessment** | `ReportedUser.RecordAssessment(...)` | Apply an assessment's verdict to a pending report, making it valid or rejected. | "approve", "review" |
 
@@ -102,7 +102,7 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 | **Reporting policy** | `ReportingPolicy` (value object) | The rules for when reports lead to a block. Holds the blocking threshold. | "rules" (clashes with forum rules) |
 | **Blocking threshold** | `ReportingPolicy.BlockThreshold`, config `Moderation:BlockThreshold` | The number of distinct reporters with valid reports that triggers blocking. Default **5**. | "limit", "max reports" |
 | **Threshold reached** | `ReportedUser.ThresholdReachedAt`, event `UserReportThresholdReached` | The single moment the valid reporter count first meets the threshold. Recorded and **never fires again**. | "user blocked" (Moderation does not block, see below) |
-| **Blocked** ⚠️ | `BlockedUsers` (read model) | Here it is a local fact copied from Identity: this user may not file reports. Reports they filed before being blocked still count. | |
+| **Blocked** ⚠️ | `BlockedUsers` (read model) | Here it is a local fact copied from Identity: this user may not submit reports. Reports they submitted before being blocked still count. | |
 
 > Moderation **decides** that the threshold is reached. Identity **blocks** the account. Never say "Moderation blocks the user".
 
@@ -136,9 +136,9 @@ These are not domain terms, but they show up in docs and code. They are listed s
 
 | Term | Meaning | Not to be confused with |
 |------|---------|-------------------------|
-| **Domain event** | A fact raised inside an aggregate, such as `ReportFiled` or `ThresholdReached`. It stays inside one context. | Integration event |
+| **Domain event** | A fact raised inside an aggregate, such as `ReportSubmitted` or `ThresholdReached`. It stays inside one context. | Integration event |
 | **Integration event** | A fact published to other contexts through the broker, such as `UserReportThresholdReached`. Defined in `Forum.Contracts`. | Domain event |
-| **Command** | A request to change state, such as `FileReport`. It may fail, and failure comes back as a `Result` error. | Event |
+| **Command** | A request to change state, such as `SubmitReport`. It may fail, and failure comes back as a `Result` error. | Event |
 | **Query** | A request to read state, such as `GetReportsForUser`. Never changes state. | |
 | **Outbox** | A table (`outbox_messages`) where integration events are saved in the same transaction as the state change. An `OutboxInterceptor` turns the aggregates' domain events into outbox messages on `SaveChanges`. The `OutboxRelay` then publishes them. | |
 | **Relay** | `OutboxRelay<TDbContext>`: the background service that publishes unpublished outbox messages to the broker, with publisher confirms, and marks them processed. A message that no queue is bound for stays in the outbox. | |
@@ -165,7 +165,7 @@ These are not domain terms, but they show up in docs and code. They are listed s
 
 | Word | Identity | Discussions | Moderation |
 |------|----------|-------------|------------|
-| **Blocked** | The account's status. Authoritative. | The author may not create posts (local copy). | The reporter may not file reports (local copy). |
+| **Blocked** | The account's status. Authoritative. | The author may not create posts (local copy). | The reporter may not submit reports (local copy). |
 | **User** | `Account` | `Author` | `Reporter` or `ReportedUser` |
 | **Post** | (not used) | `Post` aggregate. Can be deleted. | `PostSnapshot`: evidence, kept for good. |
 | **Rule** | (not used) | (not used) | `ReportingPolicy`: when reports lead to a block. In Content Assessment, `ForumRule`: what content is allowed. |

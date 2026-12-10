@@ -36,14 +36,14 @@ public sealed class GetReportedUserHandler(ModerationDbContext db, ReportingPoli
             reportedUser.ThresholdReachedAt,
             [
                 .. reportedUser
-                    .Reports.OrderBy(r => r.FiledAt)
+                    .Reports.OrderBy(r => r.SubmittedAt)
                     .Select(r => new ReportView(
                         r.Id.Value,
                         r.PostId.Value,
                         r.Reason.Category.ToString(),
                         r.Reason.Text,
                         r.Status.ToString(),
-                        r.FiledAt,
+                        r.SubmittedAt,
                         r.Assessment is { } a
                             ? new AssessmentView(a.Violates, a.RuleId, a.Rationale, a.RulesVersion, a.AssessedAt)
                             : null

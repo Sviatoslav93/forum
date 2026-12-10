@@ -3,7 +3,7 @@ using FunctionalPrimitives.Monads.Results;
 
 namespace Forum.Moderation.Api.Domain.Reports;
 
-/// <summary>Why the reporter files the report: a category, and text of 1-500 characters. Required.</summary>
+/// <summary>Why the reporter submits the report: a category, and text of 1-500 characters. Required.</summary>
 public sealed record Reason
 {
     public const int MaxTextLength = 500;

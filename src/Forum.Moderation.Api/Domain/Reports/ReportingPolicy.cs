@@ -7,7 +7,7 @@ namespace Forum.Moderation.Api.Domain.Reports;
 /// The rules for when reports lead to a block: the number of distinct reporters with valid reports that
 /// reaches the blocking threshold (Moderation:BlockThreshold, default 5), and whether a report must first be
 /// assessed against the forum rules (Moderation:Assessment:Enabled). Without assessment every report is valid
-/// as soon as it is filed.
+/// as soon as it is submitted.
 /// </summary>
 public sealed record ReportingPolicy
 {

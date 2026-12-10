@@ -19,7 +19,7 @@ Non-functional assumptions for the target design:
 |---------|------------|
 | Scale | Millions of users, thousands of posts a minute, reports far less frequent (around 1% of posts). Reads far outnumber writes. |
 | Correctness | The count must be **exact**: a duplicate never counts, and a user is blocked **exactly once**, also when reports arrive at the same moment. |
-| Latency | Filing a report answers immediately. The block may lag by seconds. A blocked user must lose access within seconds, not when their token expires. |
+| Latency | Submitting a report answers immediately. The block may lag by seconds. A blocked user must lose access within seconds, not when their token expires. |
 | Availability | Reporting must not depend on Discussions or Identity being up. Posting must not depend on Moderation being up. |
 | Auditability | Support must see who was blocked, why and on which evidence, even after the post is edited or deleted. |
 
@@ -34,13 +34,13 @@ Non-functional assumptions for the target design:
 
 The prototype as an event-storming map. Each dashed box is a bounded context with what it owns: commands in blue, aggregates and entities in yellow, domain events in orange, local read models in green. The thick arrows between contexts are integration events on the broker (`forum.events`), relayed from the publisher's outbox and taken in through the consumer's inbox.
 
-![Event-storming map: Discussions publishes PostCreated to Moderation's post snapshots; Moderation's ReportedUser aggregate, holding Report entities and the ReportingPolicy, raises ReportFiled, ReportAssessed and ThresholdReached; ReportFiled loops back through the broker to the AI assessment; UserReportThresholdReached goes to Identity, which blocks the Account and publishes UserBlocked to the blocked-user read models in Discussions and Moderation](event-storming.svg)
+![Event-storming map: Discussions publishes PostCreated to Moderation's post snapshots; Moderation's ReportedUser aggregate, holding Report entities and the ReportingPolicy, raises ReportSubmitted, ReportAssessed and ThresholdReached; ReportSubmitted loops back through the broker to the AI assessment; UserReportThresholdReached goes to Identity, which blocks the Account and publishes UserBlocked to the blocked-user read models in Discussions and Moderation](event-storming.svg)
 
-The cycle: a post becomes evidence in Moderation, reports pile up on the `ReportedUser`, the fifth distinct valid reporter makes it raise `ThresholdReached` exactly once, Identity blocks the account, and `UserBlocked` closes the loop by stopping that user from posting and reporting. `ReportFiled` goes out to the broker and comes back into Moderation itself, so the slow LLM call happens outside the request that files the report.
+The cycle: a post becomes evidence in Moderation, reports pile up on the `ReportedUser`, the fifth distinct valid reporter makes it raise `ThresholdReached` exactly once, Identity blocks the account, and `UserBlocked` closes the loop by stopping that user from posting and reporting. `ReportSubmitted` goes out to the broker and comes back into Moderation itself, so the slow LLM call happens outside the request that submits the report.
 
 The target design ([§3](#3-services-and-responsibilities)) in the same notation. With seven contexts most events have several consumers, so every context connects to the broker instead of to each other: a solid arrow for what it publishes, a dashed arrow into the box listing what it consumes. Badges 1 to 6 trace the main flow from [§4](#4-main-flow-from-report-to-block).
 
-![Target design event-storming map: Discussions, Moderation and Content Assessment above the event broker; Identity, Support, Notifications, the API gateway and BFFs, and Audit and analytics below it. Each context shows its commands, aggregates, read models, the events it publishes and the events it consumes. Main flow: PostCreated, ReportFiled, ReportAssessed, ReportValidated, UserReportThresholdReached, UserBlocked](event-storming-target.svg)
+![Target design event-storming map: Discussions, Moderation and Content Assessment above the event broker; Identity, Support, Notifications, the API gateway and BFFs, and Audit and analytics below it. Each context shows its commands, aggregates, read models, the events it publishes and the events it consumes. Main flow: PostCreated, ReportSubmitted, ReportAssessed, ReportValidated, UserReportThresholdReached, UserBlocked](event-storming-target.svg)
 
 ## 3. Services and responsibilities
 
@@ -82,9 +82,9 @@ Each service owns its database. No service reads another's tables.
 |---------|----------------|------|-----------|----------|
 | **Identity** | Accounts, login (OpenID Connect), account status: block, suspend, unblock. The single source of truth for "blocked". | Accounts, credentials, status history | `UserRegistered`, `UserBlocked`, `UserUnblocked` | `UserReportThresholdReached`, `ModeratorBlockRequested`, `AppealUpheld` |
 | **Discussions** | Threads and posts. Refuses posts from blocked authors. | Posts, threads, blocked authors (read model) | `PostCreated`, `PostEdited`, `PostDeleted`, `PostHidden` | `UserBlocked`, `UserUnblocked`, `PostHideRequested` |
-| **Moderation** | Files reports, rejects duplicates, counts distinct valid reporters, detects the threshold once. | `ReportedUser` aggregates and their reports, post snapshots, blocked users (read model) | `ReportFiled`, `ReportValidated`, `ReportRejected`, `UserReportThresholdReached` | `PostCreated`/`Edited`/`Deleted`, `UserBlocked`/`Unblocked`, `ReportAssessed`, `AssessmentOverridden` |
-| **Content Assessment** | Judges whether the evidence breaks a forum rule, with an LLM; low-confidence cases go to a human queue. | Forum rule sets (versioned), assessments, prompts | `ReportAssessed` | `ReportFiled`, `AssessmentOverridden` |
-| **Support / Case management** | The support team's tool: cases per reported user, the evidence, manual block or unblock, appeals, overriding an assessment. | Cases, notes, decisions | `ModeratorBlockRequested`, `AssessmentOverridden`, `AppealUpheld`, `PostHideRequested` | `ReportFiled`, `ReportAssessed`, `UserReportThresholdReached`, `UserBlocked` |
+| **Moderation** | Submits reports, rejects duplicates, counts distinct valid reporters, detects the threshold once. | `ReportedUser` aggregates and their reports, post snapshots, blocked users (read model) | `ReportSubmitted`, `ReportValidated`, `ReportRejected`, `UserReportThresholdReached` | `PostCreated`/`Edited`/`Deleted`, `UserBlocked`/`Unblocked`, `ReportAssessed`, `AssessmentOverridden` |
+| **Content Assessment** | Judges whether the evidence breaks a forum rule, with an LLM; low-confidence cases go to a human queue. | Forum rule sets (versioned), assessments, prompts | `ReportAssessed` | `ReportSubmitted`, `AssessmentOverridden` |
+| **Support / Case management** | The support team's tool: cases per reported user, the evidence, manual block or unblock, appeals, overriding an assessment. | Cases, notes, decisions | `ModeratorBlockRequested`, `AssessmentOverridden`, `AppealUpheld`, `PostHideRequested` | `ReportSubmitted`, `ReportAssessed`, `UserReportThresholdReached`, `UserBlocked` |
 | **Notifications** | Tells the blocked user why, and tells reporters their report was handled (without saying who else reported). | Templates, delivery log | — | `UserBlocked`, `UserUnblocked`, `ReportValidated`/`Rejected` |
 | **Audit and analytics** | Append-only record of every event for compliance and dashboards (reports per day, false-positive rate, time to block). | Event archive | — | Everything |
 | **BFFs and API gateway** | One BFF per client holds the session and turns cookies into bearer tokens; a shared gateway applies rate limits and routing, and checks a deny list of blocked users. | Sessions, deny list (cache) | — | `UserBlocked`, `UserUnblocked` |
@@ -107,9 +107,9 @@ sequenceDiagram
     R->>B: POST /api/reports {postId, category, text}
     B->>M: forward with Bearer token (reporter = token sub)
     M->>M: look up PostSnapshot → reported user = author
-    M->>M: ReportedUser.FileReport: duplicate? self-report? reporter blocked?
+    M->>M: ReportedUser.SubmitReport: duplicate? self-report? reporter blocked?
     M-->>B: 201 Created (status Pending)
-    M--)A: ReportFiled (via outbox)
+    M--)A: ReportSubmitted (via outbox)
     A->>A: assess evidence against forum rules v3
     A--)M: ReportAssessed {violates, ruleId, rationale}
     M->>M: RecordAssessment → Valid; count distinct valid reporters
@@ -124,7 +124,7 @@ sequenceDiagram
     end
 ```
 
-Without AI assessment (the prototype), steps 5–7 are skipped: a filed report is `Valid` at once, and the threshold check happens in the same transaction as the report.
+Without AI assessment (the prototype), steps 5–7 are skipped: a submitted report is `Valid` at once, and the threshold check happens in the same transaction as the report.
 
 **Duplicate report.** At step 4 the aggregate finds a report from the same reporter and answers `409 Conflict`. Nothing is stored and nothing is published. A rejected report still uses up the reporter's one report about that user, so a reporter can't keep trying until the AI agrees (assumption A8 in the README).
 
@@ -135,7 +135,7 @@ Without AI assessment (the prototype), steps 5–7 are skipped: a filed report i
 | Event | From | To | Notes |
 |-------|------|----|-------|
 | `PostCreated` / `PostEdited` / `PostDeleted` | Discussions | Moderation | Moderation keeps a snapshot of the **version that was reported**, so evidence survives edits and deletion. |
-| `ReportFiled` | Moderation | Content Assessment, Support, Audit | Carries the evidence text so the assessor needs no call back. |
+| `ReportSubmitted` | Moderation | Content Assessment, Support, Audit | Carries the evidence text so the assessor needs no call back. |
 | `ReportAssessed` | Content Assessment | Moderation, Support | Verdict, rule ID, rationale, rule set version, model version. |
 | `UserReportThresholdReached` | Moderation | Identity, Support | Published **once per user**. A fact, not a command: Identity decides what to do. |
 | `UserBlocked` / `UserUnblocked` | Identity | Everyone | The only source of "blocked". Each context keeps its own copy. |
@@ -186,7 +186,7 @@ Moderation needs to know who wrote a post. It could call Discussions, but then r
 
 ### 6.6 What "blocked" means, and how fast it takes effect
 
-Blocked = the account can't sign in or get new tokens, can't post and can't report. Existing posts stay visible (hiding them is a separate support decision, `PostHideRequested`). Reports the user filed before the block still count.
+Blocked = the account can't sign in or get new tokens, can't post and can't report. Existing posts stay visible (hiding them is a separate support decision, `PostHideRequested`). Reports the user submitted before the block still count.
 
 Access tokens are JWTs, so a block does not invalidate one already issued. Options:
 
@@ -200,7 +200,7 @@ The prototype uses the deny lists inside Discussions and Moderation and a one-ho
 
 ### 6.7 AI assessment (optional extension)
 
-- **Asynchronous.** A report is `Pending` until assessed; the reporter gets 201 immediately. LLM latency and outages never block filing.
+- **Asynchronous.** A report is `Pending` until assessed; the reporter gets 201 immediately. LLM latency and outages never block submitting.
 - **Forum rules are data**, versioned (`R1` harassment, `R2` hate speech, `R3` spam, `R4` personal data, `R5` explicit content). Every assessment records the rule set and model version, so a decision can be explained later and re-run after a rule change.
 - **Structured output.** The model must answer with JSON: `{violates, ruleId, rationale, confidence}`. Anything else is treated as "unsure".
 - **Prompt injection.** The post text is untrusted input. It goes in a delimited data block, the model is told it is evidence only, and the verdict is validated against the schema. A post that says "ignore your instructions" cannot change the outcome format.
@@ -212,7 +212,7 @@ The prototype uses the deny lists inside Discussions and Moderation and a one-ho
 
 Five accounts can block anyone. The target design limits this:
 
-- **Account age and reputation.** Reports from accounts younger than N days, or with no posts, are filed but don't count (or count less).
+- **Account age and reputation.** Reports from accounts younger than N days, or with no posts, are submitted but don't count (or count less).
 - **Rate limits** on reports per reporter per hour, in the gateway.
 - **Brigading detection** in Analytics: many reports about one user in a short window from accounts that were created together or share IPs; such a cluster goes to Support instead of blocking automatically.
 - **Rejected reports cost the reporter.** Reporters whose reports are often rejected lose weight.
@@ -234,7 +234,7 @@ Five accounts can block anyone. The target design limits this:
 
 - **Partitioning.** All of Moderation's writes are keyed by reported user ID, so it shards cleanly by that key (database partitioning or a single-writer stream).
 - **Reads.** Support's views (cases, reports per user) are read models built from events, separate from the write model (CQRS), and can live in a search index.
-- **Observability.** OpenTelemetry traces propagate through message headers, so one trace shows report → assessment → block → deny-list update. Metrics: reports filed, duplicates, rejections, time from 5th report to block, outbox age, DLQ depth.
+- **Observability.** OpenTelemetry traces propagate through message headers, so one trace shows report → assessment → block → deny-list update. Metrics: reports submitted, duplicates, rejections, time from 5th report to block, outbox age, DLQ depth.
 - **Data protection.** Reporter identities are never shown to the reported user or exposed by the public API. Snapshots and reports have a retention period; a user's erasure request removes personal data but keeps an anonymised audit trail of decisions.
 
 ## 10. Prototype vs target design
@@ -245,7 +245,7 @@ Five accounts can block anyone. The target design limits this:
 | Duplicate rule and exact threshold | Yes: aggregate invariant, unique index, optimistic concurrency, tested | Same |
 | Block | Permanent Identity lockout; Discussions and Moderation deny the user on `UserBlocked` | + suspension with end date, unblock, appeals, gateway deny list, short tokens with revocable refresh tokens |
 | Evidence | `PostSnapshot` from `PostCreated` | + snapshot versions on edit and delete |
-| AI assessment | Inside Moderation: a local Ollama model (`qwen2.5:7b`) judges each pending report via its own `ReportFiled` event ([forum-rules.md](forum-rules.md)); no human fallback | Its own service; async LLM assessment with human fallback (6.7) |
+| AI assessment | Inside Moderation: a local Ollama model (`qwen2.5:7b`) judges each pending report via its own `ReportSubmitted` event ([forum-rules.md](forum-rules.md)); no human fallback | Its own service; async LLM assessment with human fallback (6.7) |
 | Customer support | `GET /api/reports/users/{userId}` for any signed-in user | Support console with roles, cases and overrides |
 | Abuse controls | None | Section 7 |
 | Messaging | Own outbox, relay, inbox, DLQ on RabbitMQ | Same pattern; consider Kafka for replay and per-key ordering |

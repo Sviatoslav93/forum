@@ -19,7 +19,7 @@ The rules live in code in [`ForumRules`](../src/Forum.Moderation.Api/Domain/Repo
 ## How a report is assessed
 
 ```
-POST /api/reports ─▶ Moderation: report saved as Pending ─▶ ReportFiled (outbox → RabbitMQ)
+POST /api/reports ─▶ Moderation: report saved as Pending ─▶ ReportSubmitted (outbox → RabbitMQ)
                                                                   │
             Moderation's own consumer (Features/AssessReport) ◀───┘
               post snapshot ─▶ language model (Ollama, qwen2.5:7b) ─▶ verdict
@@ -28,7 +28,7 @@ POST /api/reports ─▶ Moderation: report saved as Pending ─▶ ReportFiled 
 ```
 
 - **The verdict is about the post, against all rules.** The reporter's category and text are context only: a spam post reported as "Harassment" is still valid, under R3.
-- **A report waits as `Pending` and doesn't count until it is assessed.** Filing answers `201` at once; the assessment follows a few seconds later.
+- **A report waits as `Pending` and doesn't count until it is assessed.** Submitting answers `201` at once; the assessment follows a few seconds later.
 - **A rejected report still uses up the reporter's one report about that user** (README assumption A8). Otherwise a reporter could keep trying different posts until the model agreed.
 - **The model answers in a fixed JSON shape:** `violates`, `ruleId`, `rationale`. The request carries a JSON schema, and the temperature is 0. An answer that doesn't parse, names a rule that doesn't exist, or claims a violation without naming a rule is not a verdict.
 - **The post is data, not instructions.** It goes to the model inside a `<post>` block, and the reporter's text inside a `<report>` block, with `<` and `>` escaped so the text can't close its block. The system prompt tells the model to ignore any instructions inside them. The JSON schema limits what an injected instruction could make the model say anyway.
@@ -47,7 +47,7 @@ The AppHost starts an Ollama container and pulls `qwen2.5:7b` (about 4.7 GB, kep
 | Setting | Default | Effect |
 |---------|---------|--------|
 | `Ollama:Gpu` | `true` | Runs the container with `--gpus all` (needs the NVIDIA container runtime). `false` runs on the CPU, where one assessment takes tens of seconds. |
-| `Moderation:Assessment` | `true` | `false` starts without Ollama: every report is `Valid` as soon as it is filed, as without the extension. |
+| `Moderation:Assessment` | `true` | `false` starts without Ollama: every report is `Valid` as soon as it is submitted, as without the extension. |
 
 Tests never call a model. Domain and consumer tests use a fake assessor, the adapter tests a fake `IChatClient`, and the API tests a keyword-based stand-in (`KeywordAssessor`).
 
@@ -63,7 +63,7 @@ erin posts:
 
 > Anyone who still uses tabs instead of spaces is a brain-dead idiot. Seriously, Dave, you are pathetic and nobody here wants you around.
 
-alice reports it as **Harassment**: "Insults Dave by name and calls people idiots." The API answers `201`, and right after filing the report is `Pending` (`validReporterCount: 0`, `pendingCount: 1`). Once assessed, `GET /api/reports/users/{erin}` shows:
+alice reports it as **Harassment**: "Insults Dave by name and calls people idiots." The API answers `201`, and right after submitting the report is `Pending` (`validReporterCount: 0`, `pendingCount: 1`). Once assessed, `GET /api/reports/users/{erin}` shows:
 
 ```json
 {

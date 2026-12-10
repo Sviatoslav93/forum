@@ -2,7 +2,7 @@ namespace Forum.Moderation.Api.Domain;
 
 /// <summary>
 /// The users Identity has blocked, as far as Moderation has heard (a local copy fed by UserBlocked).
-/// A blocked user may not file reports. Reports they filed before the block still count.
+/// A blocked user may not submit reports. Reports they submitted before the block still count.
 /// </summary>
 public interface IBlockedUsers
 {

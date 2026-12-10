@@ -7,7 +7,7 @@ DDD building blocks shared by every bounded context. No dependencies.
 | `Entity<TId>` | An object with identity. Equal when the type and `Id` match. |
 | `AggregateRoot<TId>` | The entry point of an aggregate. Call `Raise(...)` to record a domain event. |
 | `IAggregateRoot` | Lets infrastructure find aggregates and collect their `DomainEvents`. |
-| `IDomainEvent` | A past-tense fact inside one context: `sealed record ReportFiled(...) : IDomainEvent`. |
+| `IDomainEvent` | A past-tense fact inside one context: `sealed record ReportSubmitted(...) : IDomainEvent`. |
 | `IStronglyTypedId<TSelf>` | A `Guid` wrapped in its own type. |
 
 ## Strongly typed IDs
