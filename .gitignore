@@ -42,6 +42,3 @@ plans/
 
 # Angular production build, served by the BFF (npm run build in src/Frontend/forum-client)
 src/Frontend/Forum.Bff/wwwroot/
-
-# Test case catalogues (local review notes)
-test-cases/
