@@ -30,6 +30,18 @@ Non-functional assumptions for the target design:
 - **Events, not calls, between services.** Each service keeps local copies (read models) of the facts it needs from others: Moderation keeps `PostSnapshot`s and blocked users, and Discussions keeps blocked authors. The cost is eventual consistency, which is acceptable for every rule above.
 - **At-least-once delivery with idempotent consumers.** A transactional outbox in every publisher and an inbox in every consumer give effectively-once processing without distributed transactions.
 
+### Bounded contexts, entities and events
+
+The prototype as an event-storming map. Each dashed box is a bounded context with what it owns: commands in blue, aggregates and entities in yellow, domain events in orange, local read models in green. The thick arrows between contexts are integration events on the broker (`forum.events`), relayed from the publisher's outbox and taken in through the consumer's inbox.
+
+![Event-storming map: Discussions publishes PostCreated to Moderation's post snapshots; Moderation's ReportedUser aggregate, holding Report entities and the ReportingPolicy, raises ReportFiled, ReportAssessed and ThresholdReached; ReportFiled loops back through the broker to the AI assessment; UserReportThresholdReached goes to Identity, which blocks the Account and publishes UserBlocked to the blocked-user read models in Discussions and Moderation](event-storming.svg)
+
+The cycle: a post becomes evidence in Moderation, reports pile up on the `ReportedUser`, the fifth distinct valid reporter makes it raise `ThresholdReached` exactly once, Identity blocks the account, and `UserBlocked` closes the loop by stopping that user from posting and reporting. `ReportFiled` goes out to the broker and comes back into Moderation itself, so the slow LLM call happens outside the request that files the report.
+
+The target design ([§3](#3-services-and-responsibilities)) in the same notation. With seven contexts most events have several consumers, so every context connects to the broker instead of to each other: a solid arrow for what it publishes, a dashed arrow into the box listing what it consumes. Badges 1 to 6 trace the main flow from [§4](#4-main-flow-from-report-to-block).
+
+![Target design event-storming map: Discussions, Moderation and Content Assessment above the event broker; Identity, Support, Notifications, the API gateway and BFFs, and Audit and analytics below it. Each context shows its commands, aggregates, read models, the events it publishes and the events it consumes. Main flow: PostCreated, ReportFiled, ReportAssessed, ReportValidated, UserReportThresholdReached, UserBlocked](event-storming-target.svg)
+
 ## 3. Services and responsibilities
 
 ```mermaid
@@ -70,8 +82,8 @@ Each service owns its database. No service reads another's tables.
 |---------|----------------|------|-----------|----------|
 | **Identity** | Accounts, login (OpenID Connect), account status: block, suspend, unblock. The single source of truth for "blocked". | Accounts, credentials, status history | `UserRegistered`, `UserBlocked`, `UserUnblocked` | `UserReportThresholdReached`, `ModeratorBlockRequested`, `AppealUpheld` |
 | **Discussions** | Threads and posts. Refuses posts from blocked authors. | Posts, threads, blocked authors (read model) | `PostCreated`, `PostEdited`, `PostDeleted`, `PostHidden` | `UserBlocked`, `UserUnblocked`, `PostHideRequested` |
-| **Moderation** | Files reports, rejects duplicates, counts distinct valid reporters, detects the threshold once. | `ReportedUser` aggregates and their reports, post snapshots, blocked users (read model) | `ReportFiled`, `ReportValidated`, `ReportRejected`, `UserReportThresholdReached` | `PostCreated`/`Edited`/`Deleted`, `UserBlocked`/`Unblocked`, `ReportAssessed` |
-| **Content Assessment** | Judges whether the evidence breaks a forum rule, with an LLM; low-confidence cases go to a human queue. | Forum rule sets (versioned), assessments, prompts | `ReportAssessed` | `ReportFiled` |
+| **Moderation** | Files reports, rejects duplicates, counts distinct valid reporters, detects the threshold once. | `ReportedUser` aggregates and their reports, post snapshots, blocked users (read model) | `ReportFiled`, `ReportValidated`, `ReportRejected`, `UserReportThresholdReached` | `PostCreated`/`Edited`/`Deleted`, `UserBlocked`/`Unblocked`, `ReportAssessed`, `AssessmentOverridden` |
+| **Content Assessment** | Judges whether the evidence breaks a forum rule, with an LLM; low-confidence cases go to a human queue. | Forum rule sets (versioned), assessments, prompts | `ReportAssessed` | `ReportFiled`, `AssessmentOverridden` |
 | **Support / Case management** | The support team's tool: cases per reported user, the evidence, manual block or unblock, appeals, overriding an assessment. | Cases, notes, decisions | `ModeratorBlockRequested`, `AssessmentOverridden`, `AppealUpheld`, `PostHideRequested` | `ReportFiled`, `ReportAssessed`, `UserReportThresholdReached`, `UserBlocked` |
 | **Notifications** | Tells the blocked user why, and tells reporters their report was handled (without saying who else reported). | Templates, delivery log | — | `UserBlocked`, `UserUnblocked`, `ReportValidated`/`Rejected` |
 | **Audit and analytics** | Append-only record of every event for compliance and dashboards (reports per day, false-positive rate, time to block). | Event archive | — | Everything |
