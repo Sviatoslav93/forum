@@ -24,10 +24,7 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "node_modules/primeicons/primeicons.css",
-              "src/styles.css"
-            ],
+            "styles": ["node_modules/primeicons/primeicons.css", "src/styles.css"],
             "outputPath": {
               "base": "../Forum.Bff/wwwroot",
               "browser": ""

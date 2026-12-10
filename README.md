@@ -214,7 +214,9 @@ Local tools are versioned in [.config/dotnet-tools.json](.config/dotnet-tools.js
 
 Run `dotnet csharpier check .` to check formatting without changing files.
 
-The pre-commit hook ([.husky/](.husky/)) runs `dotnet csharpier check` on the staged `.cs` files, the same check CI runs, and blocks the commit if any of them is not formatted. Fix it with `dotnet csharpier format .` and stage the result. Skip the hook once with `git commit --no-verify`.
+The Angular client is formatted with Prettier ([.prettierrc](src/Frontend/forum-client/.prettierrc)): run `npm run format` or `npm run format:check` in [src/Frontend/forum-client](src/Frontend/forum-client).
+
+The pre-commit hook ([.husky/](.husky/)) runs `dotnet csharpier check` on the staged `.cs` files and `prettier --check` on the staged client files, the same checks CI runs, and blocks the commit if any of them is not formatted. Fix it with `dotnet csharpier format .` or `npm run format` and stage the result. The Prettier check needs `npm ci` in the client folder first. Skip the hook once with `git commit --no-verify`.
 
 Package versions are managed centrally in [Directory.Packages.props](Directory.Packages.props), and shared build settings are in [Directory.Build.props](Directory.Build.props).
 
