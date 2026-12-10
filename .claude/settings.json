@@ -9,6 +9,12 @@
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-cs.sh\" >/dev/null 2>&1 || true",
             "timeout": 60,
             "statusMessage": "Formatting C# with CSharpier"
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-frontend.sh\" >/dev/null 2>&1 || true",
+            "timeout": 60,
+            "statusMessage": "Formatting frontend with Prettier"
           }
         ]
       }

@@ -43,12 +43,14 @@ Shared building blocks live in `src/common/`. `Forum.BuildingBlocks.Domain` has 
 
 ```bash
 dotnet tool restore                      # CSharpier, dotnet-ef, Husky.Net from .config/dotnet-tools.json
-dotnet husky install                     # once per clone: pre-commit hook runs csharpier check on staged .cs files
+dotnet husky install                     # once per clone: pre-commit hook checks staged .cs (CSharpier) and client files (Prettier)
 dotnet build Forum.slnx
 dotnet test Forum.slnx
 dotnet test Forum.slnx --filter "FullyQualifiedName~SomeTestName"   # single test
 dotnet csharpier format .                # format (printWidth 120, see .csharpierrc.json)
 dotnet csharpier check .                 # verify formatting
+npm run format --prefix src/Frontend/forum-client         # format the Angular client with Prettier
+npm run format:check --prefix src/Frontend/forum-client   # verify client formatting (needs npm ci there first)
 dotnet ef migrations add <Name> --project <proj>
 ```
 
@@ -69,7 +71,7 @@ These are set in `Directory.Build.props` and apply to every project:
 GitHub Flow; full rules in `CONTRIBUTING.md`.
 - Never commit to `main`. Branch first, named `<type>/<short-description>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`). CI rejects PRs from other branch names.
 - Commit messages and PR titles use Conventional Commits: `<type>(<scope>): <summary>`, with the service as the scope. PRs are squash-merged, so the PR title becomes the commit on `main`.
-- CI (`.github/workflows/ci.yml`) runs the CSharpier check, then build and test in Release.
+- CI (`.github/workflows/ci.yml`) runs the CSharpier check, then build and test in Release; a separate job runs the Prettier check, build and tests of the Angular client.
 
 ## Solution file
 

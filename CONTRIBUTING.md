@@ -63,6 +63,7 @@ Run `dotnet husky install` once after cloning: the pre-commit hook then checks t
 
 ```bash
 dotnet csharpier format .
+npm run format --prefix src/Frontend/forum-client
 dotnet build Forum.slnx
 dotnet test Forum.slnx
 ```

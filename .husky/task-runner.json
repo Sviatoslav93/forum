@@ -7,6 +7,15 @@
       "command": "dotnet",
       "args": ["csharpier", "check", "${staged}"],
       "include": ["**/*.cs"]
+    },
+    {
+      "name": "prettier-check",
+      "group": "pre-commit",
+      "command": "node",
+      "args": ["node_modules/prettier/bin/prettier.cjs", "--check", "--ignore-unknown", "${staged}"],
+      "cwd": "src/Frontend/forum-client",
+      "pathMode": "absolute",
+      "include": ["src/Frontend/forum-client/**/*"]
     }
   ]
 }
