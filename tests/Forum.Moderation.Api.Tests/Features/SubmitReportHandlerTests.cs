@@ -26,7 +26,9 @@ public sealed class SubmitReportHandlerTests
     [Fact]
     public async Task Handle_Valid_SavesAReportAboutThePostsAuthor()
     {
-        var result = await HandleAsync(new SubmitReportCommand(_alice, _franksPost.PostId.Value, "Spam", "Pills again."));
+        var result = await HandleAsync(
+            new SubmitReportCommand(_alice, _franksPost.PostId.Value, "Spam", "Pills again.")
+        );
 
         result.IsSuccess.ShouldBeTrue();
         var frank = _reportedUsers.Saved[_frank];

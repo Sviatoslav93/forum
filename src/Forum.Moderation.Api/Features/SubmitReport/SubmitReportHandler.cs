@@ -54,7 +54,13 @@ public sealed class SubmitReportHandler(
             var reportedUser = await reportedUsers.FindAsync(evidence.AuthorId, cancellationToken)
                 ?? ReportedUser.Start(evidence.AuthorId);
 
-            var submitted = reportedUser.SubmitReport(command.ReporterId, evidence, reason.Value, policy, clock.GetUtcNow());
+            var submitted = reportedUser.SubmitReport(
+                command.ReporterId,
+                evidence,
+                reason.Value,
+                policy,
+                clock.GetUtcNow()
+            );
             if (submitted.IsFailure || await reportedUsers.TrySaveAsync(reportedUser, cancellationToken))
             {
                 return submitted;
