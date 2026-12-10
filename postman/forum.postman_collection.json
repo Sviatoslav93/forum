@@ -2647,7 +2647,7 @@
     },
     {
       "name": "5. Moderation API",
-      "description": "Calls the Moderation API (:5500) directly with the bearer token from '1. Auth'. Run that folder and '3. Discussions API' first.\n\nA user can report another user only once, ever. So the happy path reports the author of the newest post in the feed that isn't `userEmail`'s: the first report is 201 on a fresh volume and 409 on later runs, and the second is always 409. With no such post (a fresh volume where only `userEmail` has posted) the happy path is skipped. Moderation learns about posts from the `PostCreated` event, so it can lag a second behind Discussions.",
+      "description": "Calls the Moderation API (:5500) directly with the bearer token from '1. Auth'. Run that folder and '3. Discussions API' first.\n\nA user can report another user only once, ever. So the happy path reports the author of the newest post in the feed that isn't `userEmail`'s: the first report is 201 on a fresh volume and 409 on later runs, and the second is always 409. With no such post (a fresh volume where only `userEmail` has posted) the happy path is skipped. Moderation learns about posts from the `PostCreated` event, so it can lag a second behind Discussions.\n\nWith AI assessment on (the AppHost's default), a new report is `Pending` for a few seconds until the model judges the post, then `Valid` or `Rejected` with its `assessment`. The tests accept all three states.",
       "auth": {
         "type": "bearer",
         "bearer": [
@@ -2796,12 +2796,26 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
+                      "if (!pm.collectionVariables.get('otherPostId')) pm.execution.skipRequest();",
                       "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
                       "const body = pm.response.json();",
                       "pm.test(\"is the reported author\", () => pm.expect(body.userId).to.eql(pm.collectionVariables.get('otherAuthorId')));",
                       "pm.test(\"threshold is 5\", () => pm.expect(body.blockThreshold).to.eql(5));",
-                      "pm.test(\"counts at least this run's reporter\", () => pm.expect(body.validReporterCount).to.be.at.least(1));",
-                      "pm.test(\"one report per reporter\", () => pm.expect(body.reports.length).to.eql(body.validReporterCount));",
+                      "pm.test(\"has this run's report\", () => pm.expect(body.reports.length).to.be.at.least(1));",
+                      "const count = (s) => body.reports.filter((r) => r.status === s).length;",
+                      "pm.test(\"counts are the Valid and Pending reports\", () => {",
+                      "  pm.expect(body.validReporterCount).to.eql(count('Valid'));",
+                      "  pm.expect(body.pendingCount).to.eql(count('Pending'));",
+                      "});",
+                      "pm.test(\"each report is Pending, Valid or Rejected\", () => body.reports.forEach((r) => pm.expect(r.status).to.be.oneOf(['Pending', 'Valid', 'Rejected'])));",
+                      "pm.test(\"an assessed report carries its verdict\", () => body.reports.filter((r) => r.assessment).forEach((r) => {",
+                      "  pm.expect(r.status).to.eql(r.assessment.violates ? 'Valid' : 'Rejected');",
+                      "  pm.expect(r.assessment.rationale).to.be.a('string').and.not.empty;",
+                      "  pm.expect(r.assessment.rulesVersion).to.eql('v1');",
+                      "  if (r.assessment.violates) pm.expect(r.assessment.ruleId).to.match(/^R[1-5]$/);",
+                      "  else pm.expect(r.assessment.ruleId).to.eql(null);",
+                      "}));",
+                      "pm.test(\"a pending report has no verdict yet\", () => body.reports.filter((r) => r.status === 'Pending').forEach((r) => pm.expect(r.assessment).to.eql(null)));",
                       "pm.test(\"reporters are not exposed\", () => body.reports.forEach((r) => pm.expect(r).to.not.have.property('reporterId')));"
                     ]
                   }

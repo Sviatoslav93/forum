@@ -1,5 +1,6 @@
 using Forum.BuildingBlocks.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
+using FunctionalPrimitives;
 using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
 
@@ -8,7 +9,8 @@ namespace Forum.Moderation.Api.Domain.Reports;
 /// <summary>
 /// A user other users have reported, with all the reports about them. Reports are about users, not posts.
 /// The aggregate guards the two rules of the task: a reporter counts once per reported user, whatever post
-/// they cite; and reaching the blocking threshold happens exactly once.
+/// they cite; and reaching the blocking threshold happens exactly once, whether a report counts when it is
+/// filed or when its assessment finds it valid.
 /// </summary>
 public sealed class ReportedUser : AggregateRoot<UserId>
 {
@@ -64,16 +66,47 @@ public sealed class ReportedUser : AggregateRoot<UserId>
 
         // Report times have microsecond precision, as stored: the report, its events and what is read back agree.
         var filedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
-        var report = new Report(ReportId.New(), reporterId, evidence.PostId, reason, filedAt);
+        var status = policy.AssessReports ? ReportStatus.Pending : ReportStatus.Valid;
+        var report = new Report(ReportId.New(), reporterId, evidence.PostId, reason, status, filedAt);
         _reports.Add(report);
-        Raise(new ReportFiled(report.Id, reporterId, Id, evidence.PostId));
+        Raise(new ReportFiled(report.Id, reporterId, Id, evidence.PostId, status));
 
-        if (ThresholdReachedAt is null && ValidReporterCount >= policy.BlockThreshold)
+        CheckThreshold(policy, filedAt);
+        return report.Id;
+    }
+
+    /// <summary>
+    /// Applies an assessment's verdict to a pending report: valid if the post breaks a forum rule, rejected if
+    /// not. A valid report may reach the threshold. A report that is no longer pending is left as it is, so a
+    /// repeated assessment (a redelivered event) changes nothing.
+    /// </summary>
+    public Result<Unit> RecordAssessment(ReportId reportId, Assessment assessment, ReportingPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        ArgumentNullException.ThrowIfNull(policy);
+
+        var report = _reports.Find(r => r.Id == reportId);
+        if (report is null)
         {
-            ThresholdReachedAt = filedAt;
-            Raise(new ThresholdReached(Id, ValidReporterCount, policy.BlockThreshold, filedAt));
+            return new NotFoundError("Report not found.");
         }
 
-        return report.Id;
+        if (report.Assess(assessment))
+        {
+            Raise(new ReportAssessed(report.Id, Id, report.Status));
+            CheckThreshold(policy, assessment.AssessedAt);
+        }
+
+        return Unit.Value;
+    }
+
+    // Reaching the threshold happens once: ThresholdReachedAt is set the first time and never reset.
+    private void CheckThreshold(ReportingPolicy policy, DateTimeOffset at)
+    {
+        if (ThresholdReachedAt is null && ValidReporterCount >= policy.BlockThreshold)
+        {
+            ThresholdReachedAt = at;
+            Raise(new ThresholdReached(Id, ValidReporterCount, policy.BlockThreshold, at));
+        }
     }
 }

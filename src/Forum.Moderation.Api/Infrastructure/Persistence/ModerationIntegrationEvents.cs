@@ -3,14 +3,18 @@ using Forum.BuildingBlocks.Messaging.Outbox;
 using Forum.Contracts;
 using Forum.Contracts.Moderation;
 using Forum.Moderation.Api.Domain.Reports;
+using DomainReportFiled = Forum.Moderation.Api.Domain.Reports.ReportFiled;
+using ReportFiled = Forum.Contracts.Moderation.ReportFiled;
 
 namespace Forum.Moderation.Api.Infrastructure.Persistence;
 
 /// <summary>
-/// Which domain events leave Moderation, and in what shape. Only reaching the threshold does: ReportFiled
-/// stays inside. The published shape is a contract: change it only in ways consumers can still read.
+/// Which domain events leave Moderation, and in what shape: reaching the threshold, and a filed report that
+/// waits for assessment. A report that is valid at once stays inside: with AI assessment off nothing consumes
+/// ReportFiled, and an event no queue is bound to would stay in the outbox. The published shape is a contract:
+/// change it only in ways consumers can still read.
 /// </summary>
-internal sealed class ModerationIntegrationEvents : IIntegrationEventMapper
+internal sealed class ModerationIntegrationEvents(TimeProvider clock) : IIntegrationEventMapper
 {
     public IIntegrationEvent? From(IDomainEvent domainEvent) =>
         domainEvent switch
@@ -21,6 +25,13 @@ internal sealed class ModerationIntegrationEvents : IIntegrationEventMapper
                 UserId: e.UserId.Value,
                 ValidReporterCount: e.ValidReporterCount,
                 Threshold: e.Threshold
+            ),
+            DomainReportFiled { Status: ReportStatus.Pending } e => new ReportFiled(
+                EventId: Guid.CreateVersion7(),
+                OccurredAt: clock.GetUtcNow(),
+                ReportId: e.ReportId.Value,
+                ReportedUserId: e.ReportedUserId.Value,
+                PostId: e.PostId.Value
             ),
             _ => null,
         };
