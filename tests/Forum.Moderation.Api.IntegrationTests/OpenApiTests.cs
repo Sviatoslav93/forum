@@ -32,12 +32,12 @@ public sealed class OpenApiTests(PostgresContainerFixture postgres) : IAsyncLife
     }
 
     [Fact]
-    public async Task Document_DescribesFileReport()
+    public async Task Document_DescribesSubmitReport()
     {
         using var document = await GetDocumentAsync();
 
         var post = document.RootElement.GetProperty("paths").GetProperty("/api/reports").GetProperty("post");
-        post.GetProperty("operationId").GetString().ShouldBe("FileReport");
+        post.GetProperty("operationId").GetString().ShouldBe("SubmitReport");
         ResponseCodes(post).ShouldBe(["201", "400", "401", "403", "404", "409"], ignoreOrder: true);
         post.GetProperty("security").GetArrayLength().ShouldBePositive();
     }

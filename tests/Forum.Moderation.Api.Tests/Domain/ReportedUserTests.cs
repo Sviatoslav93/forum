@@ -14,17 +14,17 @@ public sealed class ReportedUserTests
     private readonly UserId _frank = UserId.From(Guid.NewGuid());
 
     [Fact]
-    public void FileReport_FirstReport_IsValidAndCounted()
+    public void SubmitReport_FirstReport_IsValidAndCounted()
     {
         var frank = ReportedUser.Start(_frank);
         var alice = NewUser();
         var post = PostBy(_frank);
 
-        var filed = frank.FileReport(alice, post, Spam, FiveReporters, Now);
+        var submitted = frank.SubmitReport(alice, post, Spam, FiveReporters, Now);
 
-        filed.IsSuccess.ShouldBeTrue();
+        submitted.IsSuccess.ShouldBeTrue();
         var report = frank.Reports.ShouldHaveSingleItem();
-        report.Id.ShouldBe(filed.Value);
+        report.Id.ShouldBe(submitted.Value);
         report.ReporterId.ShouldBe(alice);
         report.PostId.ShouldBe(post.PostId);
         report.Reason.ShouldBe(Spam);
@@ -33,18 +33,18 @@ public sealed class ReportedUserTests
         frank.ValidReporterCount.ShouldBe(1);
         frank
             .DomainEvents.ShouldHaveSingleItem()
-            .ShouldBe(new ReportFiled(filed.Value, alice, _frank, post.PostId, ReportStatus.Valid));
+            .ShouldBe(new ReportSubmitted(submitted.Value, alice, _frank, post.PostId, ReportStatus.Valid));
     }
 
     [Fact]
-    public void FileReport_SameReporterCitingAnotherPost_IsADuplicate_AndDoesNotCount()
+    public void SubmitReport_SameReporterCitingAnotherPost_IsADuplicate_AndDoesNotCount()
     {
         var frank = ReportedUser.Start(_frank);
         var alice = NewUser();
-        frank.FileReport(alice, PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
+        frank.SubmitReport(alice, PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
         frank.ClearDomainEvents();
 
-        var duplicate = frank.FileReport(alice, PostBy(_frank), Spam, FiveReporters, Now);
+        var duplicate = frank.SubmitReport(alice, PostBy(_frank), Spam, FiveReporters, Now);
 
         duplicate.Errors.ShouldHaveSingleItem().ShouldBeOfType<ConflictError>();
         frank.Reports.ShouldHaveSingleItem();
@@ -53,29 +53,29 @@ public sealed class ReportedUserTests
     }
 
     [Fact]
-    public void FileReport_ReporterIsTheReportedUser_FailsWithValidation()
+    public void SubmitReport_ReporterIsTheReportedUser_FailsWithValidation()
     {
         var frank = ReportedUser.Start(_frank);
 
-        var filed = frank.FileReport(_frank, PostBy(_frank), Spam, FiveReporters, Now);
+        var submitted = frank.SubmitReport(_frank, PostBy(_frank), Spam, FiveReporters, Now);
 
-        filed.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+        submitted.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
         frank.Reports.ShouldBeEmpty();
     }
 
     [Fact]
-    public void FileReport_PostByAnotherUser_FailsWithValidation()
+    public void SubmitReport_PostByAnotherUser_FailsWithValidation()
     {
         var frank = ReportedUser.Start(_frank);
 
-        var filed = frank.FileReport(NewUser(), PostBy(NewUser()), Spam, FiveReporters, Now);
+        var submitted = frank.SubmitReport(NewUser(), PostBy(NewUser()), Spam, FiveReporters, Now);
 
-        filed.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
+        submitted.Errors.ShouldHaveSingleItem().ShouldBeOfType<ValidationError>();
         frank.Reports.ShouldBeEmpty();
     }
 
     [Fact]
-    public void FileReport_FourDistinctReporters_DoesNotReachTheThreshold()
+    public void SubmitReport_FourDistinctReporters_DoesNotReachTheThreshold()
     {
         var frank = ReportedBy(4);
 
@@ -85,12 +85,12 @@ public sealed class ReportedUserTests
     }
 
     [Fact]
-    public void FileReport_FifthDistinctReporter_ReachesTheThresholdOnce()
+    public void SubmitReport_FifthDistinctReporter_ReachesTheThresholdOnce()
     {
         var frank = ReportedBy(4);
         frank.ClearDomainEvents();
 
-        frank.FileReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
+        frank.SubmitReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
 
         frank.ValidReporterCount.ShouldBe(5);
         frank.ThresholdReachedAt.ShouldBe(Now);
@@ -101,12 +101,12 @@ public sealed class ReportedUserTests
     }
 
     [Fact]
-    public void FileReport_SixthDistinctReporter_IsCounted_ButDoesNotReachTheThresholdAgain()
+    public void SubmitReport_SixthDistinctReporter_IsCounted_ButDoesNotReachTheThresholdAgain()
     {
         var frank = ReportedBy(5);
         frank.ClearDomainEvents();
 
-        frank.FileReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now.AddMinutes(1)).IsSuccess.ShouldBeTrue();
+        frank.SubmitReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now.AddMinutes(1)).IsSuccess.ShouldBeTrue();
 
         frank.ValidReporterCount.ShouldBe(6);
         frank.ThresholdReachedAt.ShouldBe(Now);
@@ -114,25 +114,25 @@ public sealed class ReportedUserTests
     }
 
     [Fact]
-    public void FileReport_ThresholdOfThree_IsReachedByTheThirdReporter()
+    public void SubmitReport_ThresholdOfThree_IsReachedByTheThirdReporter()
     {
         var policy = ReportingPolicy.Create(3).Value;
         var frank = ReportedUser.Start(_frank);
 
         for (var i = 0; i < 3; i++)
         {
-            frank.FileReport(NewUser(), PostBy(_frank), Spam, policy, Now).IsSuccess.ShouldBeTrue();
+            frank.SubmitReport(NewUser(), PostBy(_frank), Spam, policy, Now).IsSuccess.ShouldBeTrue();
         }
 
         frank.DomainEvents.OfType<ThresholdReached>().ShouldHaveSingleItem().Threshold.ShouldBe(3);
     }
 
     [Fact]
-    public void FileReport_TruncatesTheTimeToMicroseconds()
+    public void SubmitReport_TruncatesTheTimeToMicroseconds()
     {
         var frank = ReportedUser.Start(_frank);
 
-        frank.FileReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now.AddTicks(7)).IsSuccess.ShouldBeTrue();
+        frank.SubmitReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now.AddTicks(7)).IsSuccess.ShouldBeTrue();
 
         frank.Reports.ShouldHaveSingleItem().FiledAt.ShouldBe(Now);
     }
@@ -142,7 +142,7 @@ public sealed class ReportedUserTests
         var frank = ReportedUser.Start(_frank);
         for (var i = 0; i < reporters; i++)
         {
-            frank.FileReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
+            frank.SubmitReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now).IsSuccess.ShouldBeTrue();
         }
 
         return frank;

@@ -14,7 +14,7 @@ public sealed class ReportsProxyTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Fact]
-    public async Task FileReport_WhenAnonymous_Returns401_AndIsNotProxied()
+    public async Task SubmitReport_WhenAnonymous_Returns401_AndIsNotProxied()
     {
         var response = await _factory
             .CreateBffClient()
@@ -25,7 +25,7 @@ public sealed class ReportsProxyTests : IDisposable
     }
 
     [Fact]
-    public async Task FileReport_WithASession_GoesToModeration_WithTheAccessToken()
+    public async Task SubmitReport_WithASession_GoesToModeration_WithTheAccessToken()
     {
         var client = await LoggedInClientAsync();
         _factory.Destination.StatusCode = HttpStatusCode.Created;

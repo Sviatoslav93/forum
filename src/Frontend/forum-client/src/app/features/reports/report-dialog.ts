@@ -170,7 +170,7 @@ export class ReportDialog {
     this.sending.set(true);
     try {
       await firstValueFrom(
-        this.api.file({ postId: cited.id, category: this.category(), text: this.text() }),
+        this.api.submit({ postId: cited.id, category: this.category(), text: this.text() }),
       );
       this.messages.add({
         severity: 'success',

@@ -47,7 +47,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_Valid_Returns201_AndTheReportIsCounted()
+    public async Task SubmitReport_Valid_Returns201_AndTheReportIsCounted()
     {
         var post = await _factory.PostByAsync(_frank);
 
@@ -67,7 +67,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_SameReporterAnotherPost_Returns409_AndTheCountStaysOne()
+    public async Task SubmitReport_SameReporterAnotherPost_Returns409_AndTheCountStaysOne()
     {
         var alice = Guid.NewGuid();
         await FileAsync(alice, await _factory.PostByAsync(_frank));
@@ -79,7 +79,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_UnknownPost_Returns404()
+    public async Task SubmitReport_UnknownPost_Returns404()
     {
         var response = await FileAsync(Guid.NewGuid(), Guid.NewGuid());
 
@@ -87,7 +87,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_OwnPost_Returns400()
+    public async Task SubmitReport_OwnPost_Returns400()
     {
         var response = await FileAsync(_frank, await _factory.PostByAsync(_frank));
 
@@ -95,7 +95,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_InvalidReason_Returns400_WithEveryError()
+    public async Task SubmitReport_InvalidReason_Returns400_WithEveryError()
     {
         var client = _factory.CreateClientFor(Guid.NewGuid());
 
@@ -107,7 +107,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_BlockedReporter_Returns403()
+    public async Task SubmitReport_BlockedReporter_Returns403()
     {
         var alice = Guid.NewGuid();
         await _factory.DeliverAsync(new UserBlocked(Guid.CreateVersion7(), DateTimeOffset.UtcNow, alice));
@@ -118,7 +118,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_FourDistinctReporters_PublishesNothing()
+    public async Task SubmitReport_FourDistinctReporters_PublishesNothing()
     {
         var post = await _factory.PostByAsync(_frank);
 
@@ -131,7 +131,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_FiveDistinctReporters_PublishesThresholdReachedOnce()
+    public async Task SubmitReport_FiveDistinctReporters_PublishesThresholdReachedOnce()
     {
         var post = await _factory.PostByAsync(_frank);
 
@@ -156,7 +156,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_FiveDuplicatesFromOneReporter_CountOnce()
+    public async Task SubmitReport_FiveDuplicatesFromOneReporter_CountOnce()
     {
         var alice = Guid.NewGuid();
         var statuses = new List<HttpStatusCode>();
@@ -171,7 +171,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_TenReportersAtOnce_AllCount_AndTheThresholdIsReachedOnce()
+    public async Task SubmitReport_TenReportersAtOnce_AllCount_AndTheThresholdIsReachedOnce()
     {
         var post = await _factory.PostByAsync(_frank);
 
@@ -183,7 +183,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     }
 
     [Fact]
-    public async Task FileReport_OneReporterTwiceAtOnce_OnlyOneCounts()
+    public async Task SubmitReport_OneReporterTwiceAtOnce_OnlyOneCounts()
     {
         var alice = Guid.NewGuid();
         var posts = new[] { await _factory.PostByAsync(_frank), await _factory.PostByAsync(_frank, "More") };

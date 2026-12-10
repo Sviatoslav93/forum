@@ -5,15 +5,15 @@ using Forum.Moderation.Api.Domain.Reports;
 using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
 
-namespace Forum.Moderation.Api.Features.FileReport;
+namespace Forum.Moderation.Api.Features.SubmitReport;
 
-public sealed class FileReportHandler(
+public sealed class SubmitReportHandler(
     IReportedUsers reportedUsers,
     IPostSnapshots postSnapshots,
     IBlockedUsers blockedUsers,
     ReportingPolicy policy,
     TimeProvider clock
-) : ICommandHandler<FileReportCommand, ReportId>
+) : ICommandHandler<SubmitReportCommand, ReportId>
 {
     /// <summary>
     /// How often to reload and try again when other reports about the same user are saved at once. Each round
@@ -21,7 +21,7 @@ public sealed class FileReportHandler(
     /// </summary>
     public const int MaxAttempts = 10;
 
-    public async Task<Result<ReportId>> HandleAsync(FileReportCommand command, CancellationToken cancellationToken)
+    public async Task<Result<ReportId>> HandleAsync(SubmitReportCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -29,7 +29,7 @@ public sealed class FileReportHandler(
         // here too, from the copy of Identity's blocks that UserBlocked keeps up to date.
         if (await blockedUsers.IsBlockedAsync(command.ReporterId, cancellationToken))
         {
-            return new ForbiddenError("Blocked users cannot file reports.");
+            return new ForbiddenError("Blocked users cannot submit reports.");
         }
 
         var reason = Reason.Create(command.Category, command.Text);
@@ -54,10 +54,10 @@ public sealed class FileReportHandler(
             var reportedUser = await reportedUsers.FindAsync(evidence.AuthorId, cancellationToken)
                 ?? ReportedUser.Start(evidence.AuthorId);
 
-            var filed = reportedUser.FileReport(command.ReporterId, evidence, reason.Value, policy, clock.GetUtcNow());
-            if (filed.IsFailure || await reportedUsers.TrySaveAsync(reportedUser, cancellationToken))
+            var submitted = reportedUser.SubmitReport(command.ReporterId, evidence, reason.Value, policy, clock.GetUtcNow());
+            if (submitted.IsFailure || await reportedUsers.TrySaveAsync(reportedUser, cancellationToken))
             {
-                return filed;
+                return submitted;
             }
         }
 

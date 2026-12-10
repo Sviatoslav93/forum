@@ -6,8 +6,8 @@ using Forum.Moderation.Api.IntegrationTests.Fixtures;
 
 namespace Forum.Moderation.Api.IntegrationTests;
 
-// With AI assessment on: a report waits as pending, Moderation publishes ReportFiled and assesses the report
-// when ReportFiled comes back. KeywordAssessor stands in for the language model.
+// With AI assessment on: a report waits as pending, Moderation publishes ReportSubmitted and assesses the report
+// when ReportSubmitted comes back. KeywordAssessor stands in for the language model.
 [Collection(PostgresCollection.Name)]
 public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) : IAsyncLifetime
 {
@@ -30,13 +30,13 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
     }
 
     [Fact]
-    public async Task FileReport_IsPending_AndPublishesReportFiled_ButCountsNothing()
+    public async Task SubmitReport_IsPending_AndPublishesReportSubmitted_ButCountsNothing()
     {
         var post = await _factory.PostByAsync(_frank, "You are all idiots.");
 
         for (var i = 0; i < 5; i++)
         {
-            (await FileAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
+            (await SubmitAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         var view = (await GetReportedUserAsync(_frank))!;
@@ -45,20 +45,20 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
         view.Reports.ShouldAllBe(r => r.Status == "Pending" && r.Assessment == null);
         var messages = await _factory.OutboxMessagesAsync();
         messages.Count.ShouldBe(5);
-        messages.ShouldAllBe(m => m.Type == nameof(ReportFiled));
+        messages.ShouldAllBe(m => m.Type == nameof(ReportSubmitted));
         _assessor.Calls.ShouldBe(0);
     }
 
     [Fact]
-    public async Task ReportFiled_FiveViolations_ReachTheThresholdOnce()
+    public async Task ReportSubmitted_FiveViolations_ReachTheThresholdOnce()
     {
         var post = await _factory.PostByAsync(_frank, "You are all idiots.");
         for (var i = 0; i < 6; i++)
         {
-            await FileAsync(Guid.NewGuid(), post);
+            await SubmitAsync(Guid.NewGuid(), post);
         }
 
-        await DeliverReportFiledAsync();
+        await DeliverReportSubmittedAsync();
 
         var view = (await GetReportedUserAsync(_frank))!;
         view.ValidReporterCount.ShouldBe(6);
@@ -75,12 +75,12 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
     }
 
     [Fact]
-    public async Task ReportFiled_HarmlessPost_IsRejected_AndTheReporterCannotReportAgain()
+    public async Task ReportSubmitted_HarmlessPost_IsRejected_AndTheReporterCannotReportAgain()
     {
         var alice = Guid.NewGuid();
-        await FileAsync(alice, await _factory.PostByAsync(_frank, "Nice weather today."));
+        await SubmitAsync(alice, await _factory.PostByAsync(_frank, "Nice weather today."));
 
-        await DeliverReportFiledAsync();
+        await DeliverReportSubmittedAsync();
 
         var view = (await GetReportedUserAsync(_frank))!;
         view.ValidReporterCount.ShouldBe(0);
@@ -89,23 +89,23 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
         report.Assessment!.Violates.ShouldBeFalse();
         report.Assessment.RuleId.ShouldBeNull();
 
-        var again = await FileAsync(alice, await _factory.PostByAsync(_frank, "You are all idiots."));
+        var again = await SubmitAsync(alice, await _factory.PostByAsync(_frank, "You are all idiots."));
         again.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]
-    public async Task ReportFiled_FourViolationsAndOneHarmlessPost_DoNotReachTheThreshold()
+    public async Task ReportSubmitted_FourViolationsAndOneHarmlessPost_DoNotReachTheThreshold()
     {
         var abusive = await _factory.PostByAsync(_frank, "You are all idiots.");
         var harmless = await _factory.PostByAsync(_frank, "Nice weather today.");
         for (var i = 0; i < 4; i++)
         {
-            await FileAsync(Guid.NewGuid(), abusive);
+            await SubmitAsync(Guid.NewGuid(), abusive);
         }
 
-        await FileAsync(Guid.NewGuid(), harmless);
+        await SubmitAsync(Guid.NewGuid(), harmless);
 
-        await DeliverReportFiledAsync();
+        await DeliverReportSubmittedAsync();
 
         var view = (await GetReportedUserAsync(_frank))!;
         view.ValidReporterCount.ShouldBe(4);
@@ -115,35 +115,35 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
     }
 
     [Fact]
-    public async Task ReportFiled_DeliveredAgain_DoesNotAssessAgain()
+    public async Task ReportSubmitted_DeliveredAgain_DoesNotAssessAgain()
     {
-        await FileAsync(Guid.NewGuid(), await _factory.PostByAsync(_frank, "You are all idiots."));
-        var filed = (await ReportFiledEventsAsync()).ShouldHaveSingleItem();
+        await SubmitAsync(Guid.NewGuid(), await _factory.PostByAsync(_frank, "You are all idiots."));
+        var submitted = (await ReportSubmittedEventsAsync()).ShouldHaveSingleItem();
 
-        await _factory.DeliverAsync(filed);
-        await _factory.DeliverAsync(filed with { EventId = Guid.CreateVersion7() });
+        await _factory.DeliverAsync(submitted);
+        await _factory.DeliverAsync(submitted with { EventId = Guid.CreateVersion7() });
 
         _assessor.Calls.ShouldBe(1);
         (await GetReportedUserAsync(_frank))!.ValidReporterCount.ShouldBe(1);
     }
 
-    // What the broker would do: hand every ReportFiled in the outbox back to Moderation's consumer.
-    private async Task DeliverReportFiledAsync()
+    // What the broker would do: hand every ReportSubmitted in the outbox back to Moderation's consumer.
+    private async Task DeliverReportSubmittedAsync()
     {
-        foreach (var filed in await ReportFiledEventsAsync())
+        foreach (var submitted in await ReportSubmittedEventsAsync())
         {
-            await _factory.DeliverAsync(filed);
+            await _factory.DeliverAsync(submitted);
         }
     }
 
-    private async Task<List<ReportFiled>> ReportFiledEventsAsync() =>
+    private async Task<List<ReportSubmitted>> ReportSubmittedEventsAsync() =>
         [
             .. (await _factory.OutboxMessagesAsync())
-                .Where(m => m.Type == nameof(ReportFiled))
-                .Select(m => JsonSerializer.Deserialize<ReportFiled>(m.Payload, JsonSerializerOptions.Web)!),
+                .Where(m => m.Type == nameof(ReportSubmitted))
+                .Select(m => JsonSerializer.Deserialize<ReportSubmitted>(m.Payload, JsonSerializerOptions.Web)!),
         ];
 
-    private Task<HttpResponseMessage> FileAsync(Guid reporter, Guid postId) =>
+    private Task<HttpResponseMessage> SubmitAsync(Guid reporter, Guid postId) =>
         _factory
             .CreateClientFor(reporter)
             .PostAsJsonAsync(

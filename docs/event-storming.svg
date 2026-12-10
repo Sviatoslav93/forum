@@ -76,7 +76,7 @@
   <text x="565" y="276" text-anchor="middle" class="k">read model</text>
 
   <rect class="note cmd" x="665" y="125" width="160" height="65" rx="4"/>
-  <text x="745" y="153" text-anchor="middle" class="b">FileReport</text>
+  <text x="745" y="153" text-anchor="middle" class="b">SubmitReport</text>
   <text x="745" y="172" text-anchor="middle" class="k">command</text>
 
   <rect class="note agg" x="665" y="215" width="160" height="185" rx="4"/>
@@ -101,7 +101,7 @@
   <text x="917" y="275" text-anchor="middle" class="k">event</text>
 
   <rect class="note evt" x="855" y="330" width="125" height="60" rx="4"/>
-  <text x="917" y="357" text-anchor="middle" class="b">ReportFiled</text>
+  <text x="917" y="357" text-anchor="middle" class="b">ReportSubmitted</text>
   <text x="917" y="375" text-anchor="middle" class="k">event</text>
 
   <rect class="note cmd" x="665" y="440" width="160" height="80" rx="4"/>
@@ -118,10 +118,10 @@
   <path class="flow" d="M825,260 L853,260"/>
   <path class="flow" d="M825,360 L853,360"/>
   <path class="flow" d="M745,440 L745,402"/>
-  <!-- ReportFiled loops back through the broker into AssessReport -->
+  <!-- ReportSubmitted loops back through the broker into AssessReport -->
   <path class="bus" d="M917,390 L917,480 L827,480"/>
   <rect class="pill" x="850" y="492" width="135" height="38" rx="19"/>
-  <text x="917" y="508" text-anchor="middle" class="pillText">ReportFiled</text>
+  <text x="917" y="508" text-anchor="middle" class="pillText">ReportSubmitted</text>
   <text x="917" y="523" text-anchor="middle" class="k">via broker, AI on</text>
 
   <!-- ============ Identity ============ -->

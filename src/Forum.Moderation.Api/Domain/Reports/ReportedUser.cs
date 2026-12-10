@@ -10,7 +10,7 @@ namespace Forum.Moderation.Api.Domain.Reports;
 /// A user other users have reported, with all the reports about them. Reports are about users, not posts.
 /// The aggregate guards the two rules of the task: a reporter counts once per reported user, whatever post
 /// they cite; and reaching the blocking threshold happens exactly once, whether a report counts when it is
-/// filed or when its assessment finds it valid.
+/// submitted or when its assessment finds it valid.
 /// </summary>
 public sealed class ReportedUser : AggregateRoot<UserId>
 {
@@ -36,7 +36,7 @@ public sealed class ReportedUser : AggregateRoot<UserId>
     /// <summary>A user nobody has reported yet.</summary>
     public static ReportedUser Start(UserId userId) => new(userId);
 
-    public Result<ReportId> FileReport(
+    public Result<ReportId> SubmitReport(
         UserId reporterId,
         PostSnapshot evidence,
         Reason reason,
@@ -69,7 +69,7 @@ public sealed class ReportedUser : AggregateRoot<UserId>
         var status = policy.AssessReports ? ReportStatus.Pending : ReportStatus.Valid;
         var report = new Report(ReportId.New(), reporterId, evidence.PostId, reason, status, filedAt);
         _reports.Add(report);
-        Raise(new ReportFiled(report.Id, reporterId, Id, evidence.PostId, status));
+        Raise(new ReportSubmitted(report.Id, reporterId, Id, evidence.PostId, status));
 
         CheckThreshold(policy, filedAt);
         return report.Id;
