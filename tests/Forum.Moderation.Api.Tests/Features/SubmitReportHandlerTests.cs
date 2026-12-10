@@ -36,7 +36,7 @@ public sealed class SubmitReportHandlerTests
         report.Id.ShouldBe(result.Value);
         report.ReporterId.ShouldBe(_alice);
         report.PostId.ShouldBe(_franksPost.PostId);
-        report.FiledAt.ShouldBe(Now);
+        report.SubmittedAt.ShouldBe(Now);
     }
 
     [Fact]

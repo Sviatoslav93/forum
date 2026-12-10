@@ -51,7 +51,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     {
         var post = await _factory.PostByAsync(_frank);
 
-        var response = await FileAsync(Guid.NewGuid(), post);
+        var response = await SubmitAsync(Guid.NewGuid(), post);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         var created = (await response.Content.ReadFromJsonAsync<Created>())!;
@@ -70,9 +70,9 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     public async Task SubmitReport_SameReporterAnotherPost_Returns409_AndTheCountStaysOne()
     {
         var alice = Guid.NewGuid();
-        await FileAsync(alice, await _factory.PostByAsync(_frank));
+        await SubmitAsync(alice, await _factory.PostByAsync(_frank));
 
-        var duplicate = await FileAsync(alice, await _factory.PostByAsync(_frank, "More pills"));
+        var duplicate = await SubmitAsync(alice, await _factory.PostByAsync(_frank, "More pills"));
 
         duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await GetReportedUserAsync(_frank))!.ValidReporterCount.ShouldBe(1);
@@ -81,7 +81,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     [Fact]
     public async Task SubmitReport_UnknownPost_Returns404()
     {
-        var response = await FileAsync(Guid.NewGuid(), Guid.NewGuid());
+        var response = await SubmitAsync(Guid.NewGuid(), Guid.NewGuid());
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -89,7 +89,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     [Fact]
     public async Task SubmitReport_OwnPost_Returns400()
     {
-        var response = await FileAsync(_frank, await _factory.PostByAsync(_frank));
+        var response = await SubmitAsync(_frank, await _factory.PostByAsync(_frank));
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -112,7 +112,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
         var alice = Guid.NewGuid();
         await _factory.DeliverAsync(new UserBlocked(Guid.CreateVersion7(), DateTimeOffset.UtcNow, alice));
 
-        var response = await FileAsync(alice, await _factory.PostByAsync(_frank));
+        var response = await SubmitAsync(alice, await _factory.PostByAsync(_frank));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -124,7 +124,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
 
         for (var i = 0; i < 4; i++)
         {
-            (await FileAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
+            (await SubmitAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         (await _factory.OutboxMessagesAsync()).ShouldBeEmpty();
@@ -137,7 +137,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
 
         for (var i = 0; i < 6; i++)
         {
-            (await FileAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
+            (await SubmitAsync(Guid.NewGuid(), post)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 
         var message = (await _factory.OutboxMessagesAsync()).ShouldHaveSingleItem();
@@ -162,7 +162,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
         var statuses = new List<HttpStatusCode>();
         for (var i = 0; i < 5; i++)
         {
-            statuses.Add((await FileAsync(alice, await _factory.PostByAsync(_frank, $"Post {i}"))).StatusCode);
+            statuses.Add((await SubmitAsync(alice, await _factory.PostByAsync(_frank, $"Post {i}"))).StatusCode);
         }
 
         statuses.ShouldBe([HttpStatusCode.Created, .. Enumerable.Repeat(HttpStatusCode.Conflict, 4)]);
@@ -175,7 +175,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
     {
         var post = await _factory.PostByAsync(_frank);
 
-        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => FileAsync(Guid.NewGuid(), post)));
+        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => SubmitAsync(Guid.NewGuid(), post)));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.Created);
         (await GetReportedUserAsync(_frank))!.ValidReporterCount.ShouldBe(10);
@@ -188,7 +188,7 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
         var alice = Guid.NewGuid();
         var posts = new[] { await _factory.PostByAsync(_frank), await _factory.PostByAsync(_frank, "More") };
 
-        var responses = await Task.WhenAll(posts.Select(post => FileAsync(alice, post)));
+        var responses = await Task.WhenAll(posts.Select(post => SubmitAsync(alice, post)));
 
         responses
             .Select(r => r.StatusCode)
@@ -219,10 +219,10 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
         await _factory.DeliverAsync(created);
         await _factory.DeliverAsync(created with { EventId = Guid.CreateVersion7(), Content = "Changed" });
 
-        (await FileAsync(Guid.NewGuid(), created.PostId)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await SubmitAsync(Guid.NewGuid(), created.PostId)).StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
-    private Task<HttpResponseMessage> FileAsync(Guid reporter, Guid postId) =>
+    private Task<HttpResponseMessage> SubmitAsync(Guid reporter, Guid postId) =>
         _factory
             .CreateClientFor(reporter)
             .PostAsJsonAsync(
@@ -256,6 +256,6 @@ public sealed class ReportsApiTests(PostgresContainerFixture postgres) : IAsyncL
         string Category,
         string Text,
         string Status,
-        DateTimeOffset FiledAt
+        DateTimeOffset SubmittedAt
     );
 }

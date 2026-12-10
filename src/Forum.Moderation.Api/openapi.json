@@ -284,7 +284,7 @@
           "category",
           "text",
           "status",
-          "filedAt",
+          "submittedAt",
           "assessment"
         ],
         "type": "object",
@@ -306,7 +306,7 @@
           "status": {
             "type": "string"
           },
-          "filedAt": {
+          "submittedAt": {
             "type": "string",
             "format": "date-time"
           },

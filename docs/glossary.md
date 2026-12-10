@@ -78,7 +78,7 @@ This is the core of the task. Read it carefully: most terms here have exact rule
 | Term | Code | Meaning | Avoid |
 |------|------|---------|-------|
 | **Report** | `Report` (entity in `ReportedUser`) | One reporter's complaint about one reported user. It cites one post as evidence and gives a reason. | "flag", "complaint", "ticket" |
-| **Submit** (a report) | `ReportedUser.SubmitReport(...)`, `SubmitReport` (command) | Submit a report. | "create a report", "raise", "flag" |
+| **Submit** (a report) | `ReportedUser.SubmitReport(...)`, `SubmitReport` (command) | A reporter sends a report about a user, citing one of that user's posts and giving a reason. | "file", "create a report", "raise", "flag" |
 | **Evidence** | `Report.PostId` + `PostSnapshot` | The post a report cites. It **must be written by the reported user**. | "reported post" (the post is not what is reported) |
 | **Reason** | `Reason` (value object) | Why the reporter submits the report: a category plus text of 1–500 characters. Required. | "comment", "description" |
 | **Reason category** | `ReasonCategory` | `Spam`, `Harassment`, `HateSpeech`, `Other`. | "type" |

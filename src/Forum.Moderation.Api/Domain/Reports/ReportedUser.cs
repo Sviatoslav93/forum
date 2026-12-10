@@ -65,13 +65,13 @@ public sealed class ReportedUser : AggregateRoot<UserId>
         }
 
         // Report times have microsecond precision, as stored: the report, its events and what is read back agree.
-        var filedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
+        var submittedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var status = policy.AssessReports ? ReportStatus.Pending : ReportStatus.Valid;
-        var report = new Report(ReportId.New(), reporterId, evidence.PostId, reason, status, filedAt);
+        var report = new Report(ReportId.New(), reporterId, evidence.PostId, reason, status, submittedAt);
         _reports.Add(report);
         Raise(new ReportSubmitted(report.Id, reporterId, Id, evidence.PostId, status));
 
-        CheckThreshold(policy, filedAt);
+        CheckThreshold(policy, submittedAt);
         return report.Id;
     }
 

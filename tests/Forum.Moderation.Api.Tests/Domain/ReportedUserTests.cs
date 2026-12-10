@@ -29,7 +29,7 @@ public sealed class ReportedUserTests
         report.PostId.ShouldBe(post.PostId);
         report.Reason.ShouldBe(Spam);
         report.Status.ShouldBe(ReportStatus.Valid);
-        report.FiledAt.ShouldBe(Now);
+        report.SubmittedAt.ShouldBe(Now);
         frank.ValidReporterCount.ShouldBe(1);
         frank
             .DomainEvents.ShouldHaveSingleItem()
@@ -134,7 +134,7 @@ public sealed class ReportedUserTests
 
         frank.SubmitReport(NewUser(), PostBy(_frank), Spam, FiveReporters, Now.AddTicks(7)).IsSuccess.ShouldBeTrue();
 
-        frank.Reports.ShouldHaveSingleItem().FiledAt.ShouldBe(Now);
+        frank.Reports.ShouldHaveSingleItem().SubmittedAt.ShouldBe(Now);
     }
 
     private ReportedUser ReportedBy(int reporters)

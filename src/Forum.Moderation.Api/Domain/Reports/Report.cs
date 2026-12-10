@@ -14,7 +14,7 @@ public sealed class Report : Entity<ReportId>
         PostId postId,
         Reason reason,
         ReportStatus status,
-        DateTimeOffset filedAt
+        DateTimeOffset submittedAt
     )
         : base(id)
     {
@@ -22,7 +22,7 @@ public sealed class Report : Entity<ReportId>
         PostId = postId;
         Reason = reason;
         Status = status;
-        FiledAt = filedAt;
+        SubmittedAt = submittedAt;
     }
 
     /// <summary>For EF Core materialization only.</summary>
@@ -37,7 +37,7 @@ public sealed class Report : Entity<ReportId>
 
     public ReportStatus Status { get; private set; }
 
-    public DateTimeOffset FiledAt { get; private set; }
+    public DateTimeOffset SubmittedAt { get; private set; }
 
     /// <summary>The verdict that made the report valid or rejected; null while pending or without assessment.</summary>
     public Assessment? Assessment { get; private set; }

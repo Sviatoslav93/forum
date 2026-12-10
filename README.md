@@ -171,7 +171,7 @@ The task statement leaves these open. The choices below are the ones the code im
 
 - **A1. A report is about the author of the cited post.** The client sends only `postId`. Moderation finds the author from its own copy of the post, so a client can't report someone with a post they didn't write.
 - **A2. Blocking is permanent.** It is an Identity lockout until `DateTimeOffset.MaxValue`, and sign-in and token issuance are refused. An access token issued before the block stays valid for up to an hour (there are no refresh tokens), but Discussions and Moderation refuse the user as soon as `UserBlocked` reaches them. A blocked user's existing posts stay visible.
-- **A3. Reports submitted before a block still count.** A blocked user can't file new reports.
+- **A3. Reports submitted before a block still count.** A blocked user can't submit new reports.
 - **A4. A post can be reported once Moderation has received its `PostCreated` event.** Until then the API answers 404. The system is eventually consistent, usually within a second.
 - **A5. With AI assessment on, only reports the model finds valid count.** The model judges the cited post against all forum rules; the reporter's category is context only. Without it (`Moderation:Assessment=false`, and in tests), every report counts at once. There is no human review step. The threshold is configurable (`Moderation:BlockThreshold`, default 5), and reaching it raises the event once.
 - **A6. Reports never expire and can't be withdrawn.**

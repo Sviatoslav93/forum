@@ -17,7 +17,7 @@ partial class ModerationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209205418_AddReportAssessment";
+    public override string LastMigrationId => "20261210092443_RenameFiledAtToSubmittedAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -111,10 +111,6 @@ partial class ModerationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<DateTimeOffset>("FiledAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("filed_at");
-
                 b.Property<Guid>("PostId")
                     .HasColumnType("uuid")
                     .HasColumnName("post_id");
@@ -132,6 +128,10 @@ partial class ModerationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)")
                     .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
 
                 b.ComplexProperty(typeof(Dictionary<string, object>), "Assessment", "Forum.Moderation.Api.Domain.Reports.Report.Assessment#Assessment", b1 =>
                     {
