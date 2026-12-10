@@ -18,7 +18,7 @@ The application is built as .NET microservices and follows these principles:
 - **Test-Driven Development (TDD)**: behaviour is driven by tests first.
 - **Result pattern**: expected user errors are returned as `Result` values ([Sviatoslav93.FunctionalPrimitives](https://www.nuget.org/packages/Sviatoslav93.FunctionalPrimitives)), not thrown as exceptions.
 
-![Prototype architecture: the Angular SPA talks to the BFF, which proxies to the Identity, Discussions and Moderation services; each service has its own PostgreSQL database, and the services exchange integration events over RabbitMQ](docs/architecture.svg)
+![Prototype architecture: the Angular SPA talks to the BFF, which proxies to the Identity, Discussions and Moderation services; each service has its own PostgreSQL database, the services exchange integration events over RabbitMQ, and Moderation asks a local Ollama model to assess reported posts](docs/architecture.svg)
 
 This diagram shows the prototype. The full design, with the services the prototype leaves out, the main flows and the trade-offs, is in [docs/system-design.md](docs/system-design.md).
 
@@ -46,7 +46,7 @@ src/
 tests/                        unit tests, and integration tests on Testcontainers PostgreSQL and RabbitMQ;
                               tests/common/Forum.Testing holds the fixtures they share
 docs/                         system design (system-design.md), forum rules (forum-rules.md), architecture diagram, glossary,
-                              and how the AI agent was used (ai-workflow.md)
+                              how the AI agent was used (ai-workflow.md), and the interview demo script (interview-demo.md)
 ```
 
 ### Integration events
