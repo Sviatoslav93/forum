@@ -1,6 +1,6 @@
 # Interview demo script
 
-A running order for the 90-minute interview, and the commands for the live demo. Each command was run against the prototype; the outputs shown are from real runs.
+A running order for the 90-minute interview, and the commands for the live demo. Demo 2 was run as written on 2026-12-10 and its output is real. Demo 1 uses the same driver commands as the block demo in the run-forum skill, but has not yet been run end to end with AI assessment on: rehearse it once before the interview.
 
 ## Running order
 
