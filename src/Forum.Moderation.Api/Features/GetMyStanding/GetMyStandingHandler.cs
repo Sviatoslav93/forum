@@ -46,7 +46,7 @@ public sealed class GetMyStandingHandler(ModerationDbContext db, ReportingPolicy
                         r.Status.ToString(),
                         r.SubmittedAt,
                         PostView.From(r.PostId, snapshots),
-                        r.Assessment.ToView()
+                        r.Assessment.ToVerdictView()
                     )),
             ]
         );

@@ -127,6 +127,27 @@ public sealed class AssessedReportsApiTests(PostgresContainerFixture postgres) :
         (await GetReportedUserAsync(_frank))!.ValidReporterCount.ShouldBe(1);
     }
 
+    [Fact]
+    public async Task GetMyStanding_AssessedReport_ShowsTheVerdictButNotItsRationale()
+    {
+        // The rationale is written from a prompt that holds the reporter's reason, so it could repeat it.
+        await SubmitAsync(Guid.NewGuid(), await _factory.PostByAsync(_frank, "You are all idiots."));
+        await DeliverReportSubmittedAsync();
+
+        var json = await _factory.CreateClientFor(_frank).GetStringAsync(new Uri("/api/reports/me", UriKind.Relative));
+
+        using var document = JsonDocument.Parse(json);
+        var verdict = document
+            .RootElement.GetProperty("reports")
+            .EnumerateArray()
+            .ShouldHaveSingleItem()
+            .GetProperty("assessment");
+        verdict.GetProperty("violates").GetBoolean().ShouldBeTrue();
+        verdict.GetProperty("ruleId").GetString().ShouldBe("R1");
+        verdict.TryGetProperty("rationale", out _).ShouldBeFalse();
+        json.ShouldNotContain("Insults other members.");
+    }
+
     // What the broker would do: hand every ReportSubmitted in the outbox back to Moderation's consumer.
     private async Task DeliverReportSubmittedAsync()
     {

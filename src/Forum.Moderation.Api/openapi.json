@@ -157,7 +157,7 @@
           "Reports"
         ],
         "summary": "Get my standing and the reports about me",
-        "description": "The token's user: whether they are blocked, the number of distinct reporters whose report counts, the blocking threshold, and the reports about them, newest first. A report shows its category, status, cited post and verdict, but never its reporter or reason text. Zero counts and no reports if nobody has reported the user.",
+        "description": "The token's user: whether they are blocked, the number of distinct reporters whose report counts, the blocking threshold, and the reports about them, newest first. A report shows its category, status, cited post and verdict (the rule, without the rationale), but never its reporter or reason text. Zero counts and no reports if nobody has reported the user.",
         "operationId": "GetMyStanding",
         "responses": {
           "200": {
@@ -411,7 +411,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/AssessmentView"
+                "$ref": "#/components/schemas/VerdictView"
               }
             ]
           }
@@ -635,6 +635,33 @@
                 "$ref": "#/components/schemas/AssessmentView"
               }
             ]
+          }
+        }
+      },
+      "VerdictView": {
+        "required": [
+          "violates",
+          "ruleId",
+          "rulesVersion",
+          "assessedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "violates": {
+            "type": "boolean"
+          },
+          "ruleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rulesVersion": {
+            "type": "string"
+          },
+          "assessedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

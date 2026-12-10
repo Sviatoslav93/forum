@@ -47,7 +47,7 @@ function aboutMe(overrides: Partial<ReportAboutMe> = {}): ReportAboutMe {
 
 describe('standingLevel', () => {
   const at = (validReporterCount: number, blocked = false) =>
-    standingLevel({ validReporterCount, blockThreshold: 5, blocked });
+    standingLevel({ validReporterCount, blockThreshold: 5, blocked, thresholdReachedAt: null });
 
   it('is good with no or few reports that count', () => {
     expect(at(0)).toBe('good');
@@ -65,9 +65,25 @@ describe('standingLevel', () => {
   });
 
   it('with a threshold of 1, a single report puts the user at risk', () => {
-    expect(standingLevel({ validReporterCount: 1, blockThreshold: 1, blocked: false })).toBe(
-      'atRisk',
-    );
+    expect(
+      standingLevel({
+        validReporterCount: 1,
+        blockThreshold: 1,
+        blocked: false,
+        thresholdReachedAt: null,
+      }),
+    ).toBe('atRisk');
+  });
+
+  it('is blocked once the threshold is reached, before the block itself arrives', () => {
+    expect(
+      standingLevel({
+        validReporterCount: 5,
+        blockThreshold: 5,
+        blocked: false,
+        thresholdReachedAt: '2026-12-10T10:00:00Z',
+      }),
+    ).toBe('blocked');
   });
 });
 
@@ -83,6 +99,10 @@ describe('verdict', () => {
 
   it('says when no rule is broken', () => {
     expect(verdict(noViolation).headline).toBe("Doesn't break a forum rule.");
+  });
+
+  it('names no title for a rule from another version of the rules', () => {
+    expect(verdict({ ...violation, rulesVersion: 'v2' }).headline).toBe('Breaks forum rule R3.');
   });
 });
 
@@ -128,6 +148,15 @@ describe('aboutMeItem', () => {
     expect(item.reason).toBeNull();
     expect(item.postLabel).toBe('Your post');
     expect(item.category).toBe('Hate speech');
+  });
+
+  it("shows the verdict's rule but has no rationale to show", () => {
+    const { rationale: _, ...withoutRationale } = violation;
+
+    const item = aboutMeItem(aboutMe({ assessment: withoutRationale }), NOW);
+
+    expect(item.verdict?.headline).toBe('Breaks R3 · No spam or advertising.');
+    expect(item.verdict?.rationale).toBeNull();
   });
 
   it('a valid report counts against me', () => {

@@ -1,6 +1,7 @@
 using Forum.Moderation.Api.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
+using Forum.Moderation.Api.Features.GetMyStanding;
 using Forum.Moderation.Api.Features.GetReportedUser;
 using Forum.Moderation.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -49,6 +50,10 @@ internal static class ReportViews
                 .Where(s => ids.Contains(s.PostId))
                 .ToDictionaryAsync(s => s.PostId, cancellationToken);
     }
+
+    // Without the rationale: for the reported user (see VerdictView).
+    public static VerdictView? ToVerdictView(this Assessment? assessment) =>
+        assessment is { } a ? new VerdictView(a.Violates, a.RuleId, a.RulesVersion, a.AssessedAt) : null;
 
     public static AssessmentView? ToView(this Assessment? assessment) =>
         assessment is { } a

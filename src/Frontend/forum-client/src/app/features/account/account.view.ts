@@ -8,6 +8,7 @@ import {
   ReportAboutMe,
   ReportStatus,
   SubmittedReport,
+  VerdictAboutMe,
 } from './account.api';
 
 // Pure mapping from the API's answers to what the account page shows. No Angular here, so it is
@@ -18,10 +19,15 @@ export type StandingLevel = 'good' | 'atRisk' | 'blocked';
 // A user is at risk once 60% of the threshold counts (3 of 5): early enough to change course.
 export const AT_RISK_SHARE = 0.6;
 
+// Reaching the threshold blocks the account a moment later (Identity locks it, then Moderation hears
+// of it): from the threshold on, the user is shown as blocked.
 export function standingLevel(
-  standing: Pick<MyStanding, 'blocked' | 'validReporterCount' | 'blockThreshold'>,
+  standing: Pick<
+    MyStanding,
+    'blocked' | 'validReporterCount' | 'blockThreshold' | 'thresholdReachedAt'
+  >,
 ): StandingLevel {
-  if (standing.blocked) return 'blocked';
+  if (standing.blocked || standing.thresholdReachedAt !== null) return 'blocked';
   const atRisk =
     standing.validReporterCount > 0 &&
     standing.validReporterCount >= standing.blockThreshold * AT_RISK_SHARE;
@@ -41,7 +47,10 @@ export const CATEGORY_LABELS: Record<ReasonCategory, string> = {
   Other: 'Other',
 };
 
-// The forum rules (docs/forum-rules.md, version v1), to name the rule a verdict cites.
+// The forum rules (docs/forum-rules.md), to name the rule a verdict cites. Titles are known for this
+// version only; a verdict made against another one shows its rule ID without a title.
+export const FORUM_RULES_VERSION = 'v1';
+
 export const FORUM_RULES: Record<string, string> = {
   R1: 'No harassment or personal attacks',
   R2: 'No hate speech',
@@ -71,22 +80,26 @@ const ABOUT_ME_STATUS: Record<ReportStatus, StatusTag> = {
 export interface Verdict {
   violates: boolean;
   headline: string; // "Breaks R3 · No spam or advertising." or "Doesn't break a forum rule."
-  rationale: string;
+  rationale: string | null; // null on reports about me: the API leaves it out
   meta: string; // "Assessed 9 Dec 2026, 18:02 · rules v1"
 }
 
-export function verdict(assessment: Assessment, note?: string): Verdict {
+export function verdict(assessment: Assessment | VerdictAboutMe, note?: string): Verdict {
   const rule = assessment.ruleId;
+  const title =
+    rule && assessment.rulesVersion === FORUM_RULES_VERSION ? FORUM_RULES[rule] : undefined;
   const headline =
     assessment.violates && rule
-      ? `Breaks ${rule} · ${FORUM_RULES[rule] ?? 'a forum rule'}.`
+      ? title
+        ? `Breaks ${rule} · ${title}.`
+        : `Breaks forum rule ${rule}.`
       : "Doesn't break a forum rule.";
   const meta = [`Assessed ${fullTime(assessment.assessedAt)}`, `rules ${assessment.rulesVersion}`];
   if (note) meta.push(note);
   return {
     violates: assessment.violates,
     headline,
-    rationale: assessment.rationale,
+    rationale: 'rationale' in assessment ? assessment.rationale : null,
     meta: meta.join(' · '),
   };
 }

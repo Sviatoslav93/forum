@@ -20,7 +20,8 @@ public static class GetMyStandingEndpoint
             .WithDescription(
                 "The token's user: whether they are blocked, the number of distinct reporters whose report "
                     + "counts, the blocking threshold, and the reports about them, newest first. A report shows "
-                    + "its category, status, cited post and verdict, but never its reporter or reason text. "
+                    + "its category, status, cited post and verdict (the rule, without the rationale), but never its "
+                    + "reporter or reason text. "
                     + "Zero counts and no reports if nobody has reported the user."
             );
         return reports;

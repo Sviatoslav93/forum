@@ -51,7 +51,7 @@ import { avatarTone, fullTime } from '../../features/posts/post-item';
         <p-message severity="error" class="mb">
           <div>
             <strong>Your account is blocked.</strong><br />
-            You can still read the forum, but you can't post or report.
+            You can't post or report, and once you sign out you can't sign in again.
           </div>
         </p-message>
       }

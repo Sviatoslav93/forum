@@ -1,5 +1,4 @@
 using Forum.BuildingBlocks.Application;
-using Forum.Moderation.Api.Features.GetReportedUser;
 
 namespace Forum.Moderation.Api.Features.GetMyStanding;
 
@@ -28,12 +27,21 @@ public sealed record MyStandingView(
 /// <param name="Category">Spam, Harassment, HateSpeech or Other.</param>
 /// <param name="Status">Pending, Valid or Rejected. Only Valid reports count.</param>
 /// <param name="Post">The cited post: one of the caller's own.</param>
-/// <param name="Assessment">The verdict; null while pending, or when reports are not assessed.</param>
+/// <param name="Assessment">The verdict, without its rationale; null while pending, or when reports are not
+/// assessed.</param>
 public sealed record ReportAboutMeView(
     Guid Id,
     string Category,
     string Status,
     DateTimeOffset SubmittedAt,
     PostView Post,
-    AssessmentView? Assessment
+    VerdictView? Assessment
 );
+
+/// <summary>
+/// The verdict on a report about the caller: which rule, if any, and against which version of the rules. Its
+/// rationale is left out: the language model writes it from a prompt that holds the reporter's reason, so it
+/// could repeat that reason.
+/// </summary>
+/// <param name="RuleId">The forum rule the post breaks (R1-R5); null if it breaks none.</param>
+public sealed record VerdictView(bool Violates, string? RuleId, string RulesVersion, DateTimeOffset AssessedAt);

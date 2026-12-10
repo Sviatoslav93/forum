@@ -18,6 +18,10 @@ export interface Assessment {
   assessedAt: string; // ISO 8601
 }
 
+// The verdict on a report about me: the rule, without the rationale. The model writes the rationale
+// from a prompt that holds the reporter's reason, so it could repeat it.
+export type VerdictAboutMe = Omit<Assessment, 'rationale'>;
+
 export interface CitedPost {
   id: string;
   excerpt: string | null; // the first 280 characters; null if Moderation has no copy of the post
@@ -30,7 +34,7 @@ export interface ReportAboutMe {
   status: ReportStatus;
   submittedAt: string;
   post: CitedPost;
-  assessment: Assessment | null;
+  assessment: VerdictAboutMe | null;
 }
 
 export interface MyStanding {
