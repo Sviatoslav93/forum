@@ -16,7 +16,7 @@ partial class DiscussionsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209142521_AddInbox";
+    public override string LastMigrationId => "20261210103746_AddPostsAuthorIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -107,6 +107,8 @@ partial class DiscussionsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("created_at");
 
                 b.HasKey("Id");
+
+                b.HasIndex("AuthorId");
 
                 b.ToTable("posts");
             });

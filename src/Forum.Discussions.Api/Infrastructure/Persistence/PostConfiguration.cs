@@ -38,6 +38,9 @@ internal sealed class PostConfiguration : IEntityTypeConfiguration<Post>
 
         builder.Property(p => p.CreatedAt).HasColumnName("created_at");
 
+        // An author's own posts (the count on their account page).
+        builder.HasIndex(p => p.AuthorId);
+
         builder.Ignore(p => p.DomainEvents);
     }
 }

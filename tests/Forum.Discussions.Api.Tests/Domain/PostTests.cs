@@ -27,7 +27,7 @@ public class PostTests
     {
         var post = Post.Create(Alice, AliceName, Content, Now);
 
-        post.DomainEvents.ShouldHaveSingleItem().ShouldBe(new PostCreated(post.Id, Alice, Content, Now));
+        post.DomainEvents.ShouldHaveSingleItem().ShouldBe(new PostCreated(post.Id, Alice, AliceName, Content, Now));
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class PostTests
         var post = Post.Create(Alice, AliceName, Content, Now.AddTicks(7));
 
         post.CreatedAt.ShouldBe(Now);
-        post.DomainEvents.ShouldHaveSingleItem().ShouldBe(new PostCreated(post.Id, Alice, Content, Now));
+        post.DomainEvents.ShouldHaveSingleItem().ShouldBe(new PostCreated(post.Id, Alice, AliceName, Content, Now));
     }
 
     [Fact]

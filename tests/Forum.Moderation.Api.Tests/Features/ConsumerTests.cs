@@ -14,7 +14,15 @@ public sealed class ConsumerTests
     public async Task PostCreated_KeepsASnapshotOfThePost()
     {
         var snapshots = new FakePostSnapshots();
-        var created = new PostCreated(Guid.NewGuid(), Now, Guid.NewGuid(), Guid.NewGuid(), "Buy cheap pills", Now);
+        var created = new PostCreated(
+            Guid.NewGuid(),
+            Now,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Buy cheap pills",
+            Now,
+            "frank@forum.test"
+        );
 
         var result = await new PostCreatedConsumer(snapshots).HandleAsync(created, CancellationToken.None);
 
@@ -23,6 +31,19 @@ public sealed class ConsumerTests
         snapshot.AuthorId.ShouldBe(UserId.From(created.AuthorId));
         snapshot.Content.ShouldBe("Buy cheap pills");
         snapshot.CreatedAt.ShouldBe(Now);
+        snapshot.AuthorName.ShouldBe("frank@forum.test");
+    }
+
+    [Fact]
+    public async Task PostCreated_WithoutAuthorName_KeepsASnapshotWithoutIt()
+    {
+        // Events published before PostCreated carried the author's name.
+        var snapshots = new FakePostSnapshots();
+        var created = new PostCreated(Guid.NewGuid(), Now, Guid.NewGuid(), Guid.NewGuid(), "Hi", Now);
+
+        await new PostCreatedConsumer(snapshots).HandleAsync(created, CancellationToken.None);
+
+        snapshots.Snapshots[PostId.From(created.PostId)].AuthorName.ShouldBeNull();
     }
 
     [Fact]

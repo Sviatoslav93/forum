@@ -15,8 +15,8 @@ internal sealed class PostSnapshots(ModerationDbContext db) : IPostSnapshots
         ArgumentNullException.ThrowIfNull(snapshot);
         await db.Database.ExecuteSqlAsync(
             $"""
-            INSERT INTO post_snapshots (post_id, author_id, content, created_at)
-            VALUES ({snapshot.PostId.Value}, {snapshot.AuthorId.Value}, {snapshot.Content}, {snapshot.CreatedAt.ToUniversalTime()})
+            INSERT INTO post_snapshots (post_id, author_id, author_name, content, created_at)
+            VALUES ({snapshot.PostId.Value}, {snapshot.AuthorId.Value}, {snapshot.AuthorName}, {snapshot.Content}, {snapshot.CreatedAt.ToUniversalTime()})
             ON CONFLICT (post_id) DO NOTHING
             """,
             cancellationToken

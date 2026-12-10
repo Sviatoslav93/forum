@@ -72,6 +72,7 @@ Domain/           Post (aggregate), PostContent and AuthorName (value objects), 
 Features/         one folder per use case: its command or query, handler and endpoint
   CreatePost/     POST /api/posts            → 201 { id }
   ListPosts/      GET  /api/posts?limit=20&before=<nextCursor>  → { items, nextCursor }
+  CountMyPosts/   GET  /api/posts/mine/count   → { count }  (the caller's posts, for the account page)
   OnUserBlocked/  UserBlockedConsumer: Identity's UserBlocked → the author may no longer post
 Infrastructure/   EF Core (PostgreSQL) and the repositories, the caller's UserId; JWT bearer auth, Result → ProblemDetails
                   and OpenAPI come from Forum.BuildingBlocks.Api
@@ -98,6 +99,10 @@ Features/
   AssessReport/     ReportSubmittedConsumer: has the language model judge a pending report's post (AI assessment on)
   GetReportedUser/  GET  /api/reports/users/{userId}  → { validReporterCount, pendingCount, blockThreshold,
                                                           thresholdReachedAt, reports (with their assessment) }
+  GetMyStanding/    GET  /api/reports/me         → the caller's standing: blocked, counts, threshold, and the
+                                                   reports about them, without reporters or reason text
+  ListMySubmittedReports/  GET /api/reports/submitted  → { items }: the caller's own reports, with whom they
+                                                   reported (the cited post's author name) and the verdict
   OnPostCreated/    PostCreatedConsumer: keeps a snapshot of every post, as evidence
   OnUserBlocked/    UserBlockedConsumer: a blocked user may no longer submit reports
 Infrastructure/   EF Core (PostgreSQL) and the repositories, as in Discussions;

@@ -2,6 +2,7 @@ using Forum.BuildingBlocks.Application;
 using Forum.BuildingBlocks.Messaging;
 using Forum.Contracts.Identity;
 using Forum.Discussions.Api.Domain.Posts;
+using Forum.Discussions.Api.Features.CountMyPosts;
 using Forum.Discussions.Api.Features.CreatePost;
 using Forum.Discussions.Api.Features.ListPosts;
 using Forum.Discussions.Api.Features.OnUserBlocked;
@@ -18,6 +19,7 @@ public static class FeatureSetup
 
         builder.Services.AddScoped<ICommandHandler<CreatePostCommand, PostId>, CreatePostHandler>();
         builder.Services.AddScoped<IQueryHandler<ListPostsQuery, PostsPage>, ListPostsHandler>();
+        builder.Services.AddScoped<IQueryHandler<CountMyPostsQuery, MyPostCount>, CountMyPostsHandler>();
 
         // Publishes PostCreated from the outbox; consumes Identity's UserBlocked from the queue "discussions".
         builder.AddMessaging<DiscussionsDbContext>("discussions").Consume<UserBlocked, UserBlockedConsumer>();
@@ -32,7 +34,8 @@ public static class FeatureSetup
             .WithTags("Posts")
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .MapCreatePost()
-            .MapListPosts();
+            .MapListPosts()
+            .MapCountMyPosts();
         return app;
     }
 }

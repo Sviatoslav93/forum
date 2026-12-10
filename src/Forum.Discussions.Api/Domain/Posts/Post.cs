@@ -32,7 +32,7 @@ public sealed class Post : AggregateRoot<PostId>
         // Post times have microsecond precision, as stored: the post, its event and what is read back agree.
         var createdAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var post = new Post(PostId.New(), authorId, authorName, content, createdAt);
-        post.Raise(new PostCreated(post.Id, authorId, content, createdAt));
+        post.Raise(new PostCreated(post.Id, authorId, authorName, content, createdAt));
         return post;
     }
 }
