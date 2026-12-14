@@ -14,9 +14,9 @@ namespace Forum.Moderation.Api.Features.AssessReport;
 /// verdict, which makes the report valid or rejected. A valid report may reach the blocking threshold.
 /// </summary>
 /// <remarks>
-/// An assessor that can't be reached throws: the consumer host tries again, then dead-letters the message, and
-/// the report stays pending. An unusable verdict is a failed result and is dead-lettered at once: asking the
-/// same model the same question again would give the same answer. Either way nobody is blocked on a guess.
+/// An assessor that can't be reached throws, and an unusable verdict is a transient error. Either way the consumer
+/// host tries again, then dead-letters the message, and the report stays pending: nobody is blocked on a guess. A
+/// verdict that keeps losing concurrent saves is a conflict, which the consumer host also tries again.
 /// </remarks>
 public sealed class ReportSubmittedConsumer(
     IReportedUsers reportedUsers,

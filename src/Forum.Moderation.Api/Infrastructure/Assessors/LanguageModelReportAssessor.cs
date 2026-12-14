@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
+using Forum.BuildingBlocks.Application;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
-using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
 using Microsoft.Extensions.AI;
 
@@ -11,7 +11,8 @@ namespace Forum.Moderation.Api.Infrastructure.Assessors;
 /// <summary>
 /// Asks a language model whether the cited post breaks a forum rule. Any <see cref="IChatClient"/> works; the
 /// prototype runs a local Ollama model. The model must answer in a JSON schema; an answer that doesn't parse,
-/// names a rule that doesn't exist or gives no reason is not a verdict.
+/// names a rule that doesn't exist or gives no reason is not a verdict. It is a <see cref="TransientError"/>: even
+/// at temperature 0 a local model's answers can vary, so the consumer host asks again a few times.
 /// </summary>
 /// <remarks>
 /// The post and the report are untrusted text. They go to the model as delimited data blocks, with their
@@ -45,7 +46,7 @@ public sealed class LanguageModelReportAssessor(IChatClient chatClient, TimeProv
 
         if (!response.TryGetResult(out var verdict) || verdict is null)
         {
-            return new UnexpectedError("The model's answer is not a verdict.");
+            return new TransientError("The model's answer is not a verdict.");
         }
 
         var rationale = verdict.Rationale?.Trim();
@@ -57,7 +58,7 @@ public sealed class LanguageModelReportAssessor(IChatClient chatClient, TimeProv
         var assessment = Assessment.Create(verdict.Violates, verdict.RuleId, rationale, clock.GetUtcNow());
         return assessment.IsSuccess
             ? assessment
-            : new UnexpectedError(
+            : new TransientError(
                 $"The model's verdict is not valid: {string.Join(" ", assessment.Errors.Select(e => e.Message))}"
             );
     }

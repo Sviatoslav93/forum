@@ -24,6 +24,17 @@ public sealed record FlakyEvent(Guid EventId, DateTimeOffset OccurredAt) : IInte
 /// <summary>Its consumer always throws.</summary>
 public sealed record ThrowingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
 
+/// <summary>
+/// Its consumer returns a conflict on the first <see cref="ConflictingEventConsumer.ConflictsBeforeSuccess"/> attempts.
+/// </summary>
+public sealed record ConflictingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
+
+/// <summary>Its consumer always returns a conflict.</summary>
+public sealed record AlwaysConflictingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
+
+/// <summary>Its consumer always returns a <see cref="TransientError"/>.</summary>
+public sealed record TransientlyFailingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
+
 /// <summary>Published, but no queue is ever bound for it.</summary>
 public sealed record UnroutedEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
 
@@ -86,6 +97,46 @@ public sealed class ThrowingEventConsumer(ReceivedEvents received) : IIntegratio
     }
 }
 
+public sealed class ConflictingEventConsumer(ReceivedEvents received) : IIntegrationEventConsumer<ConflictingEvent>
+{
+    public const int ConflictsBeforeSuccess = 2;
+
+    public Task<Result<Unit>> HandleAsync(ConflictingEvent integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        var attempt = received.Attempts.AddOrUpdate(integrationEvent.EventId, 1, (_, count) => count + 1);
+        if (attempt <= ConflictsBeforeSuccess)
+        {
+            return Task.FromResult<Result<Unit>>(new ConflictError($"Lost a concurrent save, attempt {attempt}."));
+        }
+
+        received.Handled.Enqueue(integrationEvent.EventId);
+        return Task.FromResult<Result<Unit>>(Unit.Value);
+    }
+}
+
+public sealed class AlwaysConflictingEventConsumer(ReceivedEvents received)
+    : IIntegrationEventConsumer<AlwaysConflictingEvent>
+{
+    public Task<Result<Unit>> HandleAsync(AlwaysConflictingEvent integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        received.Attempts.AddOrUpdate(integrationEvent.EventId, 1, (_, count) => count + 1);
+        return Task.FromResult<Result<Unit>>(new ConflictError("Always loses a concurrent save."));
+    }
+}
+
+public sealed class TransientlyFailingEventConsumer(ReceivedEvents received)
+    : IIntegrationEventConsumer<TransientlyFailingEvent>
+{
+    public Task<Result<Unit>> HandleAsync(TransientlyFailingEvent integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        received.Attempts.AddOrUpdate(integrationEvent.EventId, 1, (_, count) => count + 1);
+        return Task.FromResult<Result<Unit>>(new TransientError("An unusable answer, every time."));
+    }
+}
+
 /// <summary>A host with the messaging building block, a fresh database, and a service name of its own.</summary>
 public sealed class TestMessaging : IAsyncDisposable
 {
@@ -126,7 +177,10 @@ public sealed class TestMessaging : IAsyncDisposable
             .Consume<TestEvent, TestEventConsumer>()
             .Consume<FailingEvent, FailingEventConsumer>()
             .Consume<FlakyEvent, FlakyEventConsumer>()
-            .Consume<ThrowingEvent, ThrowingEventConsumer>();
+            .Consume<ThrowingEvent, ThrowingEventConsumer>()
+            .Consume<ConflictingEvent, ConflictingEventConsumer>()
+            .Consume<AlwaysConflictingEvent, AlwaysConflictingEventConsumer>()
+            .Consume<TransientlyFailingEvent, TransientlyFailingEventConsumer>();
 
         var host = builder.Build();
         await using (var scope = host.Services.CreateAsyncScope())

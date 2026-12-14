@@ -1,3 +1,4 @@
+using Forum.BuildingBlocks.Application;
 using Forum.Moderation.Api.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
@@ -72,12 +73,12 @@ public sealed class ReportSubmittedConsumerTests
     public async Task Handle_UnusableVerdict_FailsAndLeavesTheReportPending()
     {
         var submitted = SubmitPendingReport();
-        _assessor.Verdicts.Enqueue(Result.Failure<Assessment>(new UnexpectedError("Not JSON.")));
+        _assessor.Verdicts.Enqueue(Result.Failure<Assessment>(new TransientError("Not JSON.")));
         var saves = _reportedUsers.SaveAttempts;
 
         var result = await HandleAsync(submitted);
 
-        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<TransientError>();
         _reportedUsers.SaveAttempts.ShouldBe(saves);
         _reportedUsers.Saved[_frank].Reports.ShouldHaveSingleItem().Status.ShouldBe(ReportStatus.Pending);
     }

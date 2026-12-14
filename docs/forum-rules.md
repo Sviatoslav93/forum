@@ -34,7 +34,8 @@ POST /api/reports ─▶ Moderation: report saved as Pending ─▶ ReportSubmit
 - **The post is data, not instructions.** It goes to the model inside a `<post>` block, and the reporter's text inside a `<report>` block, with `<` and `>` escaped so the text can't close its block. The system prompt tells the model to ignore any instructions inside them. The JSON schema limits what an injected instruction could make the model say anyway.
 - **When the model can't decide, nobody is blocked.**
   - If Ollama is down or times out (3 minutes), the consumer throws. The message is retried twice and then goes to the dead-letter queue `moderation.dlq`. The report stays `Pending`.
-  - An unusable answer goes to the dead-letter queue at once, because the same question would get the same answer.
+  - An unusable answer is retried the same way: even at temperature 0 a local model's answers can vary. If every answer is unusable, the message goes to the dead-letter queue.
+  - If other reports about the same user keep winning the save (10 times in a row), the consumer returns a conflict. The message is retried like a throw (the model is asked again), then dead-lettered.
 - **A repeated event costs nothing.** A report that is no longer `Pending` is not sent to the model again.
 - **Support sees the verdict.** `GET /api/reports/users/{userId}` shows each report's status and its assessment (rule, rationale, rules version, time), and `pendingCount`.
 
