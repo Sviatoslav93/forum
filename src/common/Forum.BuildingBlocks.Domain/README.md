@@ -14,8 +14,9 @@ DDD building blocks shared by every bounded context. No dependencies.
 
 ## Repositories and the unit of work
 
-A repository interface lives in the domain, one per aggregate, and extends `IRepository<T>`. Its methods load
-and stage (`Add`, `Store`); none of them saves. The handler saves once it has made its changes:
+A repository interface lives in the domain, one per aggregate, and extends `IRepository<T>`. It is named for
+the collection it holds, without a `Repository` suffix (`IPosts`, `IReportedUsers`), like the read-model stores
+below. Its methods load and stage (`Add`, `Store`); none of them saves. The handler saves once it has made its changes:
 
 ```csharp
 posts.Add(post);

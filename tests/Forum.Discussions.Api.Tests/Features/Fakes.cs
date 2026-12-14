@@ -5,7 +5,7 @@ using Forum.Discussions.Api.Domain.Posts;
 namespace Forum.Discussions.Api.Tests.Features;
 
 /// <summary>The posts in memory. It is its own unit of work: saving keeps what was added.</summary>
-internal sealed class FakePostRepository : IPostRepository, IUnitOfWork
+internal sealed class FakePosts : IPosts, IUnitOfWork
 {
     private readonly List<Post> _staged = [];
 

@@ -5,7 +5,7 @@ namespace Forum.Discussions.Api.Infrastructure.Persistence;
 
 // Saving runs the OutboxInterceptor, which writes the post's events to the outbox in the same transaction as the
 // post.
-internal sealed class PostRepository(DiscussionsDbContext db) : IPostRepository
+internal sealed class Posts(DiscussionsDbContext db) : IPosts
 {
     public IUnitOfWork UnitOfWork => db;
 

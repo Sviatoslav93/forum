@@ -15,7 +15,7 @@ public static class DbSetup
 
         builder.AddOutboxDbContext<DiscussionsDbContext, DiscussionsIntegrationEvents>(ConnectionStringName);
 
-        builder.Services.AddScoped<IPostRepository, PostRepository>();
+        builder.Services.AddScoped<IPosts, Posts>();
         builder.Services.AddScoped<IBlockedAuthors, BlockedAuthors>();
         return builder;
     }

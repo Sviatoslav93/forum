@@ -6,7 +6,7 @@ using FunctionalPrimitives.Monads.Results;
 
 namespace Forum.Discussions.Api.Features.CreatePost;
 
-public sealed class CreatePostHandler(IPostRepository posts, IBlockedAuthors blockedAuthors, TimeProvider clock)
+public sealed class CreatePostHandler(IPosts posts, IBlockedAuthors blockedAuthors, TimeProvider clock)
     : ICommandHandler<CreatePostCommand, PostId>
 {
     public async Task<Result<PostId>> HandleAsync(CreatePostCommand command, CancellationToken cancellationToken)
