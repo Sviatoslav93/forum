@@ -9,6 +9,26 @@ DDD building blocks shared by every bounded context. No dependencies.
 | `IAggregateRoot` | Lets infrastructure find aggregates and collect their `DomainEvents`. |
 | `IDomainEvent` | A past-tense fact inside one context: `sealed record ReportSubmitted(...) : IDomainEvent`. |
 | `IStronglyTypedId<TSelf>` | A `Guid` wrapped in its own type. |
+| `IRepository<T>` | Loads and stages one kind of aggregate; exposes the `UnitOfWork` that saves it. |
+| `IUnitOfWork` | Saves the staged changes in one transaction. The service's DbContext implements it. |
+
+## Repositories and the unit of work
+
+A repository interface lives in the domain, one per aggregate, and extends `IRepository<T>`. It is named for
+the collection it holds, without a `Repository` suffix (`IPosts`, `IReportedUsers`), like the read-model stores
+below. Its methods load and stage (`Add`, `Store`); none of them saves. The handler saves once it has made its changes:
+
+```csharp
+posts.Add(post);
+await posts.UnitOfWork.SaveChangesAsync(cancellationToken);
+```
+
+The DbContext is the unit of work, so saving also writes the outbox rows for the aggregates' events, in the same
+transaction. Where concurrent saves are expected, `TrySaveChangesAsync` returns false instead of throwing, and
+the handler loads the aggregate again and retries.
+
+Read models kept by consumers (copies of another context's data, written with idempotent SQL) are not
+aggregates and do not use `IRepository<T>`. Queries read the DbContext directly.
 
 ## Strongly typed IDs
 

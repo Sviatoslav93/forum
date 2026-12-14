@@ -68,7 +68,7 @@ The browser talks only to the BFF and never holds a token. `/bff/login` and `/bf
 One project, with its layers kept apart in folders, and each use case as a vertical slice:
 
 ```
-Domain/           Post (aggregate), PostContent and AuthorName (value objects), ports (IPostRepository, IBlockedAuthors)
+Domain/           Post (aggregate), PostContent and AuthorName (value objects), ports (IPosts, IBlockedAuthors)
 Features/         one folder per use case: its command or query, handler and endpoint
   CreatePost/     POST /api/posts            → 201 { id }
   ListPosts/      GET  /api/posts?limit=20&before=<nextCursor>  → { items, nextCursor }

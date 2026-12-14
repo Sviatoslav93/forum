@@ -9,7 +9,7 @@ public class CreatePostHandlerTests
     private static readonly UserId Alice = UserId.From(Guid.CreateVersion7());
     private static readonly DateTimeOffset Now = new(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
 
-    private readonly FakePostRepository _posts = new();
+    private readonly FakePosts _posts = new();
     private readonly FakeBlockedAuthors _blockedAuthors = new();
     private readonly CreatePostHandler _handler;
 
