@@ -16,7 +16,8 @@ namespace Forum.Moderation.Api.Features.AssessReport;
 /// <remarks>
 /// An assessor that can't be reached throws: the consumer host tries again, then dead-letters the message, and
 /// the report stays pending. An unusable verdict is a failed result and is dead-lettered at once: asking the
-/// same model the same question again would give the same answer. Either way nobody is blocked on a guess.
+/// same model the same question again would give the same answer. Either way nobody is blocked on a guess. A
+/// verdict that keeps losing concurrent saves is a conflict, which the consumer host also tries again.
 /// </remarks>
 public sealed class ReportSubmittedConsumer(
     IReportedUsers reportedUsers,

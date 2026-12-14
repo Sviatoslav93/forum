@@ -144,7 +144,7 @@ These are not domain terms, but they show up in docs and code. They are listed s
 | **Relay** | `OutboxRelay<TDbContext>`: the background service that publishes unpublished outbox messages to the broker, with publisher confirms, and marks them processed. A message that no queue is bound for stays in the outbox. | |
 | **Exchange** | `forum.events`: the RabbitMQ topic exchange every integration event is published to. The routing key is the contract's type name, such as `PostCreated`. | |
 | **Queue** | One durable queue per service, named after it (`discussions`, `moderation`, `identity`), bound to the events that service consumes. | |
-| **Dead-letter queue** | `<service>.dlq`: where a message goes when its consumer returns a failed `Result`, or throws on all 3 attempts. Someone must look at it; nothing retries it. | "error queue" |
+| **Dead-letter queue** | `<service>.dlq`: where a message goes when its consumer returns a failed `Result`, or throws or returns a `ConflictError` on all 3 attempts. Someone must look at it; nothing retries it. | "error queue" |
 | **Consumer** | `IIntegrationEventConsumer<TEvent>`: the code that reacts to one integration event from another context, such as `UserBlockedConsumer`. Must be idempotent, because events can be delivered more than once. | Command handler |
 | **Inbox** | `inbox_messages`: one row per event ID and consumer, written in the consumer's transaction by `IntegrationEventDispatcher`, used to skip redelivered messages. | |
 | **Message ID** | The unique ID of one delivered integration event, used for idempotency. | `PostId` (a forum post is a "post", never a "message") |

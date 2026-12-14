@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FunctionalPrimitives;
+using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,10 +13,11 @@ namespace Forum.BuildingBlocks.Messaging.Consumers;
 
 /// <summary>
 /// Consumes the service's queue and hands each message to <see cref="IntegrationEventDispatcher{TDbContext}"/>
-/// in a fresh scope. A message is acked once handled (or recognised as a duplicate). A failed result is a
-/// message that will never succeed, so it goes straight to the dead-letter queue. An exception may be
-/// transient: the message is handled again, after a growing delay, up to <see cref="MaxAttempts"/> times in
-/// all, then dead-lettered. The retries happen here, not by requeueing, because the broker's redelivered flag
+/// in a fresh scope. A message is acked once handled (or recognised as a duplicate). An exception, or a failed
+/// result made only of <see cref="ConflictError"/>s (the consumer lost a concurrent save), may be transient: the
+/// message is handled again, after a growing delay, up to <see cref="MaxAttempts"/> times in all, then
+/// dead-lettered. Any other failed result is a message that will never succeed, so it goes straight to the
+/// dead-letter queue. The retries happen here, not by requeueing, because the broker's redelivered flag
 /// is also set after a restart and so can't count attempts.
 /// </summary>
 public sealed partial class RabbitMqConsumerHost<TDbContext>(
@@ -25,7 +27,9 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
 ) : BackgroundService
     where TDbContext : DbContext
 {
-    /// <summary>How many times a message whose handling throws is tried before it is dead-lettered.</summary>
+    /// <summary>
+    /// How many times a message whose handling throws or conflicts is tried before it is dead-lettered.
+    /// </summary>
     public const int MaxAttempts = 3;
 
     private const ushort PrefetchCount = 10;
@@ -124,24 +128,41 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
                 return;
             }
 
-            activity?.SetTag("forum.messaging.attempts", attempt);
             if (result.IsSuccess)
             {
+                activity?.SetTag("forum.messaging.attempts", attempt);
                 activity?.SetStatus(ActivityStatusCode.Ok);
                 await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, stoppingToken);
                 return;
             }
 
+            var errors = string.Join("; ", result.Errors.Select(e => e.Message));
+            if (IsConflict(result))
+            {
+                LogConflicted(delivery.RoutingKey, delivery.BasicProperties.MessageId, attempt, MaxAttempts, errors);
+                if (attempt < MaxAttempts && await TryDelayAsync(attempt, stoppingToken))
+                {
+                    continue;
+                }
+
+                // Shutting down: leave it unacked, so the broker delivers it again.
+                if (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+
+            activity?.SetTag("forum.messaging.attempts", attempt);
             activity?.SetStatus(ActivityStatusCode.Error, "Rejected and dead-lettered");
-            LogRejected(
-                delivery.RoutingKey,
-                delivery.BasicProperties.MessageId,
-                string.Join("; ", result.Errors.Select(e => e.Message))
-            );
+            LogRejected(delivery.RoutingKey, delivery.BasicProperties.MessageId, errors);
             await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: false, stoppingToken);
             return;
         }
     }
+
+    /// <summary>A conflict: the consumer lost a concurrent save, so a later attempt may succeed.</summary>
+    private static bool IsConflict(Result<Unit> result) =>
+        result.Errors.Count > 0 && result.Errors.All(e => e is ConflictError);
 
     private async Task<Result<Unit>> DispatchAsync(BasicDeliverEventArgs delivery, CancellationToken stoppingToken)
     {
@@ -187,4 +208,10 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
         Message = "Handling {Type} (message {MessageId}) threw on attempt {Attempt} of {MaxAttempts}"
     )]
     private partial void LogFailed(Exception exception, string type, string? messageId, int attempt, int maxAttempts);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Handling {Type} (message {MessageId}) conflicted on attempt {Attempt} of {MaxAttempts}: {Errors}"
+    )]
+    private partial void LogConflicted(string type, string? messageId, int attempt, int maxAttempts, string errors);
 }

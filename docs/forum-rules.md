@@ -35,6 +35,7 @@ POST /api/reports ─▶ Moderation: report saved as Pending ─▶ ReportSubmit
 - **When the model can't decide, nobody is blocked.**
   - If Ollama is down or times out (3 minutes), the consumer throws. The message is retried twice and then goes to the dead-letter queue `moderation.dlq`. The report stays `Pending`.
   - An unusable answer goes to the dead-letter queue at once, because the same question would get the same answer.
+  - If other reports about the same user keep winning the save (10 times in a row), the consumer returns a conflict. The message is retried like a throw (the model is asked again), then dead-lettered.
 - **A repeated event costs nothing.** A report that is no longer `Pending` is not sent to the model again.
 - **Support sees the verdict.** `GET /api/reports/users/{userId}` shows each report's status and its assessment (rule, rationale, rules version, time), and `pendingCount`.
 
