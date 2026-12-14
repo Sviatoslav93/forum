@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Forum.BuildingBlocks.Application;
 using FunctionalPrimitives;
 using FunctionalPrimitives.Errors;
 using FunctionalPrimitives.Monads.Results;
@@ -14,7 +15,8 @@ namespace Forum.BuildingBlocks.Messaging.Consumers;
 /// <summary>
 /// Consumes the service's queue and hands each message to <see cref="IntegrationEventDispatcher{TDbContext}"/>
 /// in a fresh scope. A message is acked once handled (or recognised as a duplicate). An exception, or a failed
-/// result made only of <see cref="ConflictError"/>s (the consumer lost a concurrent save), may be transient: the
+/// result made only of <see cref="ConflictError"/>s (the consumer lost a concurrent save) and
+/// <see cref="TransientError"/>s (say, an unusable answer from an external service), may be transient: the
 /// message is handled again, after a growing delay, up to <see cref="MaxAttempts"/> times in all, then
 /// dead-lettered. Any other failed result is a message that will never succeed, so it goes straight to the
 /// dead-letter queue. The retries happen here, not by requeueing, because the broker's redelivered flag
@@ -28,7 +30,7 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
     where TDbContext : DbContext
 {
     /// <summary>
-    /// How many times a message whose handling throws or conflicts is tried before it is dead-lettered.
+    /// How many times a message whose handling throws or fails transiently is tried before it is dead-lettered.
     /// </summary>
     public const int MaxAttempts = 3;
 
@@ -137,9 +139,15 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
             }
 
             var errors = string.Join("; ", result.Errors.Select(e => e.Message));
-            if (IsConflict(result))
+            if (IsTransient(result))
             {
-                LogConflicted(delivery.RoutingKey, delivery.BasicProperties.MessageId, attempt, MaxAttempts, errors);
+                LogFailedTransiently(
+                    delivery.RoutingKey,
+                    delivery.BasicProperties.MessageId,
+                    attempt,
+                    MaxAttempts,
+                    errors
+                );
                 if (attempt < MaxAttempts && await TryDelayAsync(attempt, stoppingToken))
                 {
                     continue;
@@ -160,9 +168,9 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
         }
     }
 
-    /// <summary>A conflict: the consumer lost a concurrent save, so a later attempt may succeed.</summary>
-    private static bool IsConflict(Result<Unit> result) =>
-        result.Errors.Count > 0 && result.Errors.All(e => e is ConflictError);
+    /// <summary>Only conflicts and transient errors: a later attempt may succeed.</summary>
+    private static bool IsTransient(Result<Unit> result) =>
+        result.Errors.Count > 0 && result.Errors.All(e => e is ConflictError or TransientError);
 
     private async Task<Result<Unit>> DispatchAsync(BasicDeliverEventArgs delivery, CancellationToken stoppingToken)
     {
@@ -211,7 +219,13 @@ public sealed partial class RabbitMqConsumerHost<TDbContext>(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Handling {Type} (message {MessageId}) conflicted on attempt {Attempt} of {MaxAttempts}: {Errors}"
+        Message = "Handling {Type} (message {MessageId}) failed on attempt {Attempt} of {MaxAttempts}: {Errors}"
     )]
-    private partial void LogConflicted(string type, string? messageId, int attempt, int maxAttempts, string errors);
+    private partial void LogFailedTransiently(
+        string type,
+        string? messageId,
+        int attempt,
+        int maxAttempts,
+        string errors
+    );
 }

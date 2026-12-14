@@ -32,6 +32,9 @@ public sealed record ConflictingEvent(Guid EventId, DateTimeOffset OccurredAt) :
 /// <summary>Its consumer always returns a conflict.</summary>
 public sealed record AlwaysConflictingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
 
+/// <summary>Its consumer always returns a <see cref="TransientError"/>.</summary>
+public sealed record TransientlyFailingEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
+
 /// <summary>Published, but no queue is ever bound for it.</summary>
 public sealed record UnroutedEvent(Guid EventId, DateTimeOffset OccurredAt) : IIntegrationEvent;
 
@@ -123,6 +126,17 @@ public sealed class AlwaysConflictingEventConsumer(ReceivedEvents received)
     }
 }
 
+public sealed class TransientlyFailingEventConsumer(ReceivedEvents received)
+    : IIntegrationEventConsumer<TransientlyFailingEvent>
+{
+    public Task<Result<Unit>> HandleAsync(TransientlyFailingEvent integrationEvent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(integrationEvent);
+        received.Attempts.AddOrUpdate(integrationEvent.EventId, 1, (_, count) => count + 1);
+        return Task.FromResult<Result<Unit>>(new TransientError("An unusable answer, every time."));
+    }
+}
+
 /// <summary>A host with the messaging building block, a fresh database, and a service name of its own.</summary>
 public sealed class TestMessaging : IAsyncDisposable
 {
@@ -165,7 +179,8 @@ public sealed class TestMessaging : IAsyncDisposable
             .Consume<FlakyEvent, FlakyEventConsumer>()
             .Consume<ThrowingEvent, ThrowingEventConsumer>()
             .Consume<ConflictingEvent, ConflictingEventConsumer>()
-            .Consume<AlwaysConflictingEvent, AlwaysConflictingEventConsumer>();
+            .Consume<AlwaysConflictingEvent, AlwaysConflictingEventConsumer>()
+            .Consume<TransientlyFailingEvent, TransientlyFailingEventConsumer>();
 
         var host = builder.Build();
         await using (var scope = host.Services.CreateAsyncScope())

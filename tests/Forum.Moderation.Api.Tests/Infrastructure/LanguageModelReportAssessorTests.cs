@@ -1,3 +1,4 @@
+using Forum.BuildingBlocks.Application;
 using Forum.Moderation.Api.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
@@ -52,13 +53,13 @@ public sealed class LanguageModelReportAssessorTests
     [InlineData("""{"violates": true, "ruleId": "R9", "rationale": "Breaks a rule we don't have."}""")]
     [InlineData("""{"violates": true, "ruleId": null, "rationale": "Bad."}""")]
     [InlineData("""{"violates": false, "ruleId": null, "rationale": ""}""")]
-    public async Task Assess_UnusableAnswer_FailsWithUnexpected(string answer)
+    public async Task Assess_UnusableAnswer_FailsAsTransient(string answer)
     {
         _chat.Answer = answer;
 
         var result = await AssessAsync();
 
-        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<UnexpectedError>();
+        result.Errors.ShouldHaveSingleItem().ShouldBeOfType<TransientError>();
     }
 
     [Fact]

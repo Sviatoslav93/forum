@@ -98,6 +98,19 @@ public sealed class EndToEndTests(BrokerFixture broker) : IAsyncLifetime
         (await _messaging.InboxCountAsync()).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task ConsumerAlwaysReturnsATransientError_IsRetried_ThenGoesToTheDeadLetterQueue()
+    {
+        var sent = new TransientlyFailingEvent(Guid.CreateVersion7(), DateTimeOffset.UtcNow);
+
+        await _messaging.AddToOutboxAsync(sent);
+
+        var deadLettered = await _messaging.GetAsync(Topology.DeadLetterQueueFor(_messaging.Service), Timeout);
+        deadLettered.ShouldNotBeNull().BasicProperties.MessageId.ShouldBe(sent.EventId.ToString());
+        _messaging.Received.Attempts[sent.EventId].ShouldBe(RabbitMqConsumerHost<TestDbContext>.MaxAttempts);
+        (await _messaging.InboxCountAsync()).ShouldBe(0);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTimeOffset.UtcNow + Timeout;
