@@ -61,7 +61,13 @@ public sealed class SubmitReportHandler(
                 policy,
                 clock.GetUtcNow()
             );
-            if (submitted.IsFailure || await reportedUsers.TrySaveAsync(reportedUser, cancellationToken))
+            if (submitted.IsFailure)
+            {
+                return submitted;
+            }
+
+            reportedUsers.Store(reportedUser);
+            if (await reportedUsers.UnitOfWork.TrySaveChangesAsync(cancellationToken))
             {
                 return submitted;
             }

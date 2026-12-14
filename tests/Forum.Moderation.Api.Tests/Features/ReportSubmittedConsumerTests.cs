@@ -139,7 +139,7 @@ public sealed class ReportSubmittedConsumerTests
     {
         var frank = _reportedUsers.Saved.GetValueOrDefault(_frank) ?? ReportedUser.Start(_frank);
         var reportId = frank.SubmitReport(UserId.From(Guid.NewGuid()), _franksPost, Insult, Assessed, Now).Value;
-        _reportedUsers.Store(frank);
+        _reportedUsers.Seed(frank);
         frank.DomainEvents.OfType<DomainReportSubmitted>().Last().Status.ShouldBe(ReportStatus.Pending);
         return new ReportSubmitted(Guid.NewGuid(), Now, reportId.Value, _frank.Value, _franksPost.PostId.Value);
     }

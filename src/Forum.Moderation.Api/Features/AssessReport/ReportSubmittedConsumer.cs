@@ -66,7 +66,13 @@ public sealed class ReportSubmittedConsumer(
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
             var recorded = reportedUser.RecordAssessment(reportId, assessment.Value, policy);
-            if (recorded.IsFailure || await reportedUsers.TrySaveAsync(reportedUser, cancellationToken))
+            if (recorded.IsFailure)
+            {
+                return recorded;
+            }
+
+            reportedUsers.Store(reportedUser);
+            if (await reportedUsers.UnitOfWork.TrySaveChangesAsync(cancellationToken))
             {
                 return recorded;
             }

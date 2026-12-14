@@ -1,16 +1,37 @@
+using Forum.BuildingBlocks.Domain;
 using Forum.Discussions.Api.Domain;
 using Forum.Discussions.Api.Domain.Posts;
 
 namespace Forum.Discussions.Api.Tests.Features;
 
-internal sealed class FakePostRepository : IPostRepository
+/// <summary>The posts in memory. It is its own unit of work: saving keeps what was added.</summary>
+internal sealed class FakePostRepository : IPostRepository, IUnitOfWork
 {
+    private readonly List<Post> _staged = [];
+
+    /// <summary>The posts saved.</summary>
     public List<Post> Added { get; } = [];
 
-    public Task AddAsync(Post post, CancellationToken cancellationToken)
+    public IUnitOfWork UnitOfWork => this;
+
+    public Post Add(Post post)
     {
-        Added.Add(post);
-        return Task.CompletedTask;
+        _staged.Add(post);
+        return post;
+    }
+
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        var count = _staged.Count;
+        Added.AddRange(_staged);
+        _staged.Clear();
+        return Task.FromResult(count);
+    }
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        await SaveChangesAsync(cancellationToken);
+        return true;
     }
 }
 

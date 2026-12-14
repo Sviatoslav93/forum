@@ -1,3 +1,4 @@
+using Forum.BuildingBlocks.Domain;
 using Forum.Moderation.Api.Domain;
 using Forum.Moderation.Api.Domain.PostSnapshots;
 using Forum.Moderation.Api.Domain.Reports;
@@ -5,9 +6,11 @@ using FunctionalPrimitives.Monads.Results;
 
 namespace Forum.Moderation.Api.Tests.Features;
 
-internal sealed class FakeReportedUsers : IReportedUsers
+/// <summary>The reported users in memory. It is its own unit of work: saving keeps what was stored.</summary>
+internal sealed class FakeReportedUsers : IReportedUsers, IUnitOfWork
 {
     private readonly Dictionary<UserId, ReportedUser> _saved = [];
+    private readonly List<ReportedUser> _staged = [];
 
     /// <summary>How many of the next saves lose to a concurrent save.</summary>
     public int ConflictsToSimulate { get; set; }
@@ -19,24 +22,36 @@ internal sealed class FakeReportedUsers : IReportedUsers
 
     public IReadOnlyDictionary<UserId, ReportedUser> Saved => _saved;
 
+    public IUnitOfWork UnitOfWork => this;
+
     public Task<ReportedUser?> FindAsync(UserId userId, CancellationToken cancellationToken) =>
         Task.FromResult(_saved.GetValueOrDefault(userId));
 
-    public Task<bool> TrySaveAsync(ReportedUser reportedUser, CancellationToken cancellationToken)
+    public void Store(ReportedUser reportedUser) => _staged.Add(reportedUser);
+
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        await TrySaveChangesAsync(cancellationToken)
+            ? 1
+            : throw new InvalidOperationException("A concurrent save won.");
+
+    public Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default)
     {
         SaveAttempts++;
         BeforeSave?.Invoke(this);
         if (ConflictsToSimulate > 0)
         {
             ConflictsToSimulate--;
+            _staged.Clear();
             return Task.FromResult(false);
         }
 
-        _saved[reportedUser.Id] = reportedUser;
+        _staged.ForEach(Seed);
+        _staged.Clear();
         return Task.FromResult(true);
     }
 
-    public void Store(ReportedUser reportedUser) => _saved[reportedUser.Id] = reportedUser;
+    /// <summary>Puts a reported user in the store directly, as if saved earlier or by someone else.</summary>
+    public void Seed(ReportedUser reportedUser) => _saved[reportedUser.Id] = reportedUser;
 }
 
 internal sealed class FakePostSnapshots : IPostSnapshots

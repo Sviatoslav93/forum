@@ -103,7 +103,7 @@ public sealed class SubmitReportHandlerTests
             users.BeforeSave = null;
             var frank = ReportedUser.Start(_frank);
             frank.SubmitReport(_alice, _franksPost, Reason.Create("Spam", "First").Value, Policy, Now);
-            users.Store(frank);
+            users.Seed(frank);
         };
 
         var result = await HandleAsync(new SubmitReportCommand(_alice, _franksPost.PostId.Value, "Spam", "Second"));

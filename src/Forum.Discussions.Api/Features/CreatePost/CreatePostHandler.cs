@@ -28,7 +28,8 @@ public sealed class CreatePostHandler(IPostRepository posts, IBlockedAuthors blo
         }
 
         var post = Post.Create(command.AuthorId, authorName.Value, content.Value, clock.GetUtcNow());
-        await posts.AddAsync(post, cancellationToken);
+        posts.Add(post);
+        await posts.UnitOfWork.SaveChangesAsync(cancellationToken);
         return post.Id;
     }
 }
