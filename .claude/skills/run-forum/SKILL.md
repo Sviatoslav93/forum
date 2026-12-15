@@ -5,7 +5,7 @@ description: Run, start, stop and drive the Forum system (Aspire AppHost: Identi
 
 # Run the Forum
 
-Paths are relative to the repo root. The whole system starts with the Aspire AppHost: PostgreSQL and RabbitMQ (Docker), Identity on :5300, Discussions on :5400, Moderation on :5500, BFF on :5200 and the Angular dev server on :4200.
+Paths are relative to the repo root. The whole system starts with the Aspire AppHost: PostgreSQL, RabbitMQ and Redis (Docker), Identity on :5300, Discussions on :5400, Moderation on :5500, BFF on :5200 and the Angular dev server on :4200.
 
 You drive it in two ways:
 - **API:** `.claude/skills/run-forum/driver.mjs` (Node, no dependencies) starts and stops the AppHost, signs in as a seeded demo user over HTTP, and calls the Discussions and Moderation APIs with the token.
@@ -92,6 +92,7 @@ dotnet test Forum.slnx                       # unit + Testcontainers integration
   - A console 401 from `/bff/user` whenever nobody is signed in: that's how the client learns it's signed out.
 - **Blocking is permanent and survives restarts.** When five distinct users have reported someone, Identity locks the account for good. The postgres data volume keeps that lock, so a demo user blocked in one run stays blocked in the next. To start clean, run `node $D down`, then `docker volume ls | grep forum.apphost` and remove the `-postgres-data` volume.
 - **RabbitMQ** runs as the `messaging` container, with the management UI linked from the Aspire dashboard. To list the queues: `docker exec $(docker ps -qf name=^messaging) rabbitmqctl list_queues name messages`.
+- **Redis** runs as the `redis` container and holds the BFF sessions (the user's tokens). To list them: `docker exec $(docker ps -qf name=^redis) redis-cli --scan --pattern "forum:bff:session:*"`. Signing out deletes the entry.
 - **Git Bash rewrites `/api/...` arguments into Windows paths** (`http://localhost:5400C:/Program Files/Git/api/reports`). Prefix the command with `MSYS_NO_PATHCONV=1`, as in `MSYS_NO_PATHCONV=1 node $D call GET /api/posts`. A path with a query string (`"/api/posts?limit=0"`) is left alone.
 - **The data volume persists.** Posts from earlier runs show up in `list`, so check for the ids you created rather than an exact list.
 

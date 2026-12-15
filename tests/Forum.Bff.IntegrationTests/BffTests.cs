@@ -11,11 +11,12 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace Forum.Bff.IntegrationTests;
 
-public sealed class BffTests : IDisposable
+[Collection(RedisCollection.Name)]
+public sealed class BffTests(RedisFixture redis) : IDisposable
 {
     private const string Email = "alice@forum.test";
 
-    private readonly BffWebApplicationFactory _factory = new();
+    private readonly BffWebApplicationFactory _factory = new(redis.ConnectionString);
 
     public void Dispose() => _factory.Dispose();
 

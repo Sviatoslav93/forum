@@ -23,7 +23,7 @@ builder
     .AddTransforms(context =>
     {
         // The APIs authenticate with bearer tokens, not cookies: drop the session cookie and
-        // send the JWT stored inside it instead.
+        // send the session's JWT (from its ticket in Redis) instead.
         context.AddRequestHeaderRemove("Cookie");
         context.AddRequestTransform(async transform =>
         {

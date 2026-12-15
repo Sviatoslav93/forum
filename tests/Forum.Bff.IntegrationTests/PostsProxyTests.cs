@@ -6,11 +6,12 @@ using Forum.Bff.IntegrationTests.Fixtures;
 namespace Forum.Bff.IntegrationTests;
 
 // /api/posts/** goes to Discussions, with the session's access token instead of the cookie.
-public sealed class PostsProxyTests : IDisposable
+[Collection(RedisCollection.Name)]
+public sealed class PostsProxyTests(RedisFixture redis) : IDisposable
 {
     private const string Email = "alice@forum.test";
 
-    private readonly BffWebApplicationFactory _factory = new();
+    private readonly BffWebApplicationFactory _factory = new(redis.ConnectionString);
 
     public void Dispose() => _factory.Dispose();
 

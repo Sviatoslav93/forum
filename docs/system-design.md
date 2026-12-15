@@ -249,6 +249,7 @@ Five accounts can block anyone. The target design limits this:
 | Customer support | `GET /api/reports/users/{userId}` for any signed-in user | Support console with roles, cases and overrides |
 | Abuse controls | None | Section 7 |
 | Messaging | Own outbox, relay, inbox, DLQ on RabbitMQ | Same pattern; consider Kafka for replay and per-key ordering |
+| BFF sessions | Server-side in Redis: the cookie holds only the session key, logout deletes the session; Data Protection keys in Redis too | Same, on a replicated Redis; + refresh tokens renewed in the session |
 
 ## 11. Questions for discussion
 
