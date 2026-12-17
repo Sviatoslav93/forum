@@ -1,14 +1,18 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using StackExchange.Redis;
 
 namespace Forum.Bff.Auth;
 
 public static partial class BffAuth
 {
-    // Name the API access token is stored under inside the (encrypted) session cookie.
-    // SaveTokens uses this name too.
+    // Name the API access token is stored under in the session ticket (kept in Redis, see
+    // DistributedCacheTicketStore). SaveTokens uses this name too.
     public const string AccessTokenName = "access_token";
 
     public const string IdTokenName = "id_token";
@@ -17,10 +21,17 @@ public static partial class BffAuth
 
     public const string CsrfHeaderName = "X-CSRF";
 
+    // Connection string name of the Redis that holds the sessions and the Data Protection keys
+    // (ConnectionStrings:redis, set by the AppHost).
+    public const string SessionStoreConnectionName = "redis";
+
+    private const string DataProtectionKeysKey = "forum:bff:data-protection-keys";
+
     // Users sign in at the identity provider (Forum.Identity.Api) with the authorization code
     // flow + PKCE. The BFF is a confidential client: it swaps the code for tokens itself and
-    // keeps them in the session cookie, so the browser never sees a token.
-    // Settings: Auth:Authority (issuer URL), Auth:ClientId, Auth:ClientSecret.
+    // keeps them in a server-side session in Redis. The session cookie carries only the
+    // session's key, so the browser never sees a token, not even an encrypted one.
+    // Settings: Auth:Authority (issuer URL), Auth:ClientId, Auth:ClientSecret, ConnectionStrings:redis.
     public static WebApplicationBuilder AddBffAuthentication(this WebApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -32,6 +43,8 @@ public static partial class BffAuth
             ?? throw new InvalidOperationException("Auth:ClientId not configured.");
         var clientSecret = configuration["Auth:ClientSecret"]
             ?? throw new InvalidOperationException("Auth:ClientSecret not configured.");
+
+        AddSessionStore(builder);
 
         builder
             .Services.AddAuthentication(options =>
@@ -133,6 +146,26 @@ public static partial class BffAuth
 
         builder.Services.AddAuthorization();
         return builder;
+    }
+
+    // Sessions and the Data Protection keys that encrypt the session and correlation cookies both
+    // live in Redis, so any BFF instance, or one restarted, can read a cookie another one wrote.
+    private static void AddSessionStore(WebApplicationBuilder builder)
+    {
+        builder.AddRedisDistributedCache(SessionStoreConnectionName);
+
+        builder.Services.AddSingleton<ITicketStore, DistributedCacheTicketStore>();
+        builder
+            .Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
+            .Configure<ITicketStore>((options, store) => options.SessionStore = store);
+
+        builder.Services.AddDataProtection().SetApplicationName("forum-bff");
+        builder
+            .Services.AddOptions<KeyManagementOptions>()
+            .Configure<IConnectionMultiplexer>(
+                (options, redis) =>
+                    options.XmlRepository = new RedisXmlRepository(() => redis.GetDatabase(), DataProtectionKeysKey)
+            );
     }
 
     // The client's login page, which shows a "try again" button. Its returnUrl is app-relative

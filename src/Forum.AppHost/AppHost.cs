@@ -13,6 +13,10 @@ var moderationDb = postgres.AddDatabase("moderation-db", databaseName: "moderati
 // from its own queue (see Forum.BuildingBlocks.Messaging); the management UI shows the queues.
 var messaging = builder.AddRabbitMQ("messaging").WithManagementPlugin().WithDataVolume();
 
+// The BFF's session store: each signed-in user's tokens live here, and the session cookie carries only
+// the key. Also holds the BFF's Data Protection keys, so sessions survive a BFF restart.
+var redis = builder.AddRedis("redis").WithDataVolume();
+
 // AI assessment of reports: a local language model in an Ollama container. The first run downloads the model
 // (~4.7 GB) into the volume. Moderation waits for it, then has it judge every reported post against the forum
 // rules. Settings (command line, e.g. `-- Ollama:Gpu=false`, or environment, e.g. Ollama__Gpu=false):
@@ -80,14 +84,16 @@ if (assessor is not null)
     moderation.WithReference(assessor).WaitFor(assessor).WithEnvironment("Moderation__Assessment__Enabled", "true");
 }
 
-// Backend-for-frontend: owns the session cookie, signs users in through Identity and proxies
-// /api/posts to Discussions and /api/reports to Moderation with the user's access token.
+// Backend-for-frontend: owns the session cookie, signs users in through Identity, keeps their tokens in
+// Redis and proxies /api/posts to Discussions and /api/reports to Moderation with the user's access token.
 // Port 5200 (launchSettings.json).
 var bff = builder
     .AddDotnetProject("bff", "../Frontend/Forum.Bff/Forum.Bff.csproj")
     .WithExternalHttpEndpoints()
     .WithEnvironment("Auth__Authority", identity.GetEndpoint("http"))
     .WithEnvironment("Auth__ClientSecret", bffClientSecret)
+    .WithReference(redis)
+    .WaitFor(redis)
     .WaitFor(identity)
     .WithReference(discussions)
     .WaitFor(discussions)

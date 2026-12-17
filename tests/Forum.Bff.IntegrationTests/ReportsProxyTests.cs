@@ -5,11 +5,12 @@ using Forum.Bff.IntegrationTests.Fixtures;
 namespace Forum.Bff.IntegrationTests;
 
 // /api/reports/** goes to Moderation, with the session's access token instead of the cookie.
-public sealed class ReportsProxyTests : IDisposable
+[Collection(RedisCollection.Name)]
+public sealed class ReportsProxyTests(RedisFixture redis) : IDisposable
 {
     private const string Email = "alice@forum.test";
 
-    private readonly BffWebApplicationFactory _factory = new();
+    private readonly BffWebApplicationFactory _factory = new(redis.ConnectionString);
 
     public void Dispose() => _factory.Dispose();
 

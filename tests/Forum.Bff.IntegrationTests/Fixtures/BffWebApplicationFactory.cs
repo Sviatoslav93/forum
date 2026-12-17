@@ -17,7 +17,8 @@ using Yarp.ReverseProxy.Forwarder;
 
 namespace Forum.Bff.IntegrationTests.Fixtures;
 
-public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
+// redisConnectionString: the Redis that holds the session tickets (see RedisFixture).
+public sealed class BffWebApplicationFactory(string redisConnectionString) : WebApplicationFactory<Program>
 {
     public const string ClientId = "forum-bff";
 
@@ -36,6 +37,7 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("Auth:Authority", Issuer);
         builder.UseSetting("Auth:ClientSecret", "test-secret");
+        builder.UseSetting($"ConnectionStrings:{BffAuth.SessionStoreConnectionName}", redisConnectionString);
 
         builder.ConfigureTestServices(services =>
         {
@@ -81,7 +83,7 @@ public sealed class BffWebApplicationFactory : WebApplicationFactory<Program>
         new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(email)).AsSpan(0, 16)).ToString();
 
     // GET /test/signin?email=... creates the same session cookie the OpenID Connect sign-in
-    // does: the email as the user's name and the tokens stored inside the cookie.
+    // does: the email as the user's name and the tokens stored in the session (in Redis).
     private sealed class TestSignInStartupFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) =>

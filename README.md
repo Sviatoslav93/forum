@@ -41,9 +41,9 @@ src/
   Moderation/
     Forum.Moderation.Api/     reports: submit a report, count distinct reporters, detect the blocking threshold (PostgreSQL)
   Frontend/
-    Forum.Bff/                backend for frontend: session cookie, sign-in, CSRF check, API proxy (YARP)
+    Forum.Bff/                backend for frontend: session cookie (tokens kept in Redis), sign-in, CSRF check, API proxy (YARP)
     forum-client/             Angular + PrimeNG single-page app
-tests/                        unit tests, and integration tests on Testcontainers PostgreSQL and RabbitMQ;
+tests/                        unit tests, and integration tests on Testcontainers PostgreSQL, RabbitMQ and Redis;
                               tests/common/Forum.Testing holds the fixtures they share
 docs/                         system design (system-design.md), forum rules (forum-rules.md), architecture diagram, glossary,
                               how the AI agent was used (ai-workflow.md), and the interview demo script (interview-demo.md)
@@ -203,7 +203,7 @@ Before each release, run the manual [smoke tests](test-cases/smoke-tests.md) aga
 dotnet run --project src/Forum.AppHost
 ```
 
-This starts PostgreSQL, RabbitMQ, Ollama with the `qwen2.5:7b` model, Identity (http://localhost:5300), Discussions (http://localhost:5400), Moderation (http://localhost:5500), the BFF (http://localhost:5200) and the Angular dev server. Open **http://localhost:4200**. The first run downloads the model (about 4.7 GB). Ollama uses the GPU by default; without the NVIDIA container runtime, add `-- Ollama:Gpu=false` (slower), or `-- Moderation:Assessment=false` to run without AI assessment. The dev server proxies `/bff`, `/api` and the OpenID Connect callbacks to the BFF.
+This starts PostgreSQL, RabbitMQ, Redis (the BFF's session store), Ollama with the `qwen2.5:7b` model, Identity (http://localhost:5300), Discussions (http://localhost:5400), Moderation (http://localhost:5500), the BFF (http://localhost:5200) and the Angular dev server. Open **http://localhost:4200**. The first run downloads the model (about 4.7 GB). Ollama uses the GPU by default; without the NVIDIA container runtime, add `-- Ollama:Gpu=false` (slower), or `-- Moderation:Assessment=false` to run without AI assessment. The dev server proxies `/bff`, `/api` and the OpenID Connect callbacks to the BFF.
 
 Demo accounts are seeded in Development and all use the password `forum-demo`: `alice@forum.test`, `bob@forum.test`, `carol@forum.test`, `dave@forum.test`, `erin@forum.test` and `frank@forum.test`. You can also register a new account.
 
