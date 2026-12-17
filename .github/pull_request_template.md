@@ -8,7 +8,8 @@
 
 ## Checklist
 
-- [ ] Branch name follows `<type>/<short-description>`
+- [ ] Branch name follows `<type>/<short-description>` (or `release/X.Y.Z`, `hotfix/X.Y.Z`)
+- [ ] Targets `develop` (only release and hotfix branches target `main`)
 - [ ] PR title follows Conventional Commits (it becomes the squash commit message)
 - [ ] Tests written first and passing (`dotnet test Forum.slnx`)
 - [ ] Formatting passes (`dotnet csharpier check .`)
