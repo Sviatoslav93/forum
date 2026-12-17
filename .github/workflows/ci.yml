@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop, 'release/**']
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,13 +23,31 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      # Git Flow: work branches go into develop (or a release branch), only release/hotfix branches go into main,
+      # and main, release and hotfix branches are merged back into develop. See CONTRIBUTING.md.
       - name: Check branch name
         env:
           BRANCH: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
         run: |
-          pattern='^(feat|fix|refactor|test|docs|chore|ci|perf)/[a-z0-9][a-z0-9._-]*$|^dependabot/'
+          work='^(feat|fix|refactor|test|docs|chore|ci|perf)/[a-z0-9][a-z0-9._-]*$|^dependabot/'
+          versioned='^(release|hotfix)/[0-9]+\.[0-9]+\.[0-9]+$'
+          case "$BASE" in
+            main)
+              pattern="$versioned"
+              expected='release/X.Y.Z or hotfix/X.Y.Z' ;;
+            develop)
+              pattern="$work|$versioned|^main$"
+              expected='<type>/<short-description>, or main, release/X.Y.Z or hotfix/X.Y.Z for a back-merge' ;;
+            release/*)
+              pattern="$work"
+              expected='<type>/<short-description>' ;;
+            *)
+              echo "::error::Pull requests may target only main, develop or release/*, not '$BASE'."
+              exit 1 ;;
+          esac
           if [[ ! "$BRANCH" =~ $pattern ]]; then
-            echo "::error::Branch '$BRANCH' does not match <type>/<short-description>. See CONTRIBUTING.md."
+            echo "::error::Branch '$BRANCH' cannot target '$BASE': expected $expected. See CONTRIBUTING.md."
             exit 1
           fi
 

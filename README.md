@@ -229,4 +229,4 @@ Package versions are managed centrally in [Directory.Packages.props](Directory.P
 
 ## Contributing
 
-The repo follows GitHub Flow. See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, commit messages and the pull request process.
+The repo follows Git Flow: work goes into `develop`, releases reach `main` through `release/X.Y.Z` branches. See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, commit messages and the pull request process.
