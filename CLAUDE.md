@@ -68,9 +68,13 @@ These are set in `Directory.Build.props` and apply to every project:
 
 ## Git workflow
 
-GitHub Flow; full rules in `CONTRIBUTING.md`.
-- Never commit to `main`. Branch first, named `<type>/<short-description>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`). CI rejects PRs from other branch names.
-- Commit messages and PR titles use Conventional Commits: `<type>(<scope>): <summary>`, with the service as the scope. PRs are squash-merged, so the PR title becomes the commit on `main`.
+Git Flow; full rules in `CONTRIBUTING.md`.
+- `develop` is the default and integration branch; `main` holds only released, tagged code. Never commit to `main` or `develop` directly.
+- Work branches come off `develop` and PR back into it, named `<type>/<short-description>` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`).
+- Releases: `release/X.Y.Z` off `develop`, PR into `main` with a merge commit; the Release workflow tags `vX.Y.Z`. Then back-merge `main` into `develop`.
+- Hotfixes: `hotfix/X.Y.Z` off `main`, PR into `main` with a merge commit, then back-merge into `develop`.
+- CI rejects PRs whose branch name or target doesn't fit these rules (only `release/*` and `hotfix/*` may target `main`).
+- Commit messages and PR titles use Conventional Commits: `<type>(<scope>): <summary>`, with the service as the scope. Work PRs are squash-merged, so the PR title becomes the commit on `develop`.
 - CI (`.github/workflows/ci.yml`) runs the CSharpier check, then build and test in Release; a separate job runs the Prettier check, build and tests of the Angular client.
 
 ## Solution file
